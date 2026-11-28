@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "cited",
-  "version": "0.7.0",
+  "version": "1.0.0",
   "description": "See whether ChatGPT, Gemini and Claude cite your business, and get the fixes that get you cited.",
   "author": {
     "name": "Cited Inc.",
@@ -23,12 +23,12 @@
       "interface": {
         "displayName": "Cited",
         "shortDescription": "AI search visibility audits",
-        "longDescription": "Cited shows whether AI assistants recommend your business when buyers ask about what you sell, and what to change so they do. Start with a free check of any website: Cited asks ChatGPT, Gemini, Claude and Google AI Mode five real buyer questions and reports who they cite instead of you. With an account, Cited sets up your business from its website, drafts the buyer questions to track, and runs a full audit across each engine's models. The audit becomes a short list of recommendations, each backed by the answers and sources the engines used, and Cited writes the fix for each one: schema, FAQ content, llms.txt and page changes, with where each file goes. After you publish a fix, Cited checks the live site and tracks whether citations move on the next audit. Pricing is pay-as-you-go credits with no subscription. Audits show their price and need your confirmation before anything is charged, and purchases open a Stripe checkout for you to complete.",
+        "longDescription": "Cited shows whether AI assistants recommend your business when buyers ask about what you sell, and what to change so they do. Start with a quick check of any website: Cited asks ChatGPT, Gemini, Claude and Google AI Mode five real buyer questions and reports who they cite instead of you. With your Cited account, Cited sets up your business from its website, drafts the buyer questions to track, and runs a full audit across each engine's models. The audit becomes a short list of recommendations, each backed by the answers and sources the engines used, and Cited writes the fix for each one: schema, FAQ content, llms.txt and page changes, with where each file goes. After you publish a fix, Cited checks the live site and tracks whether citations move on the next audit. Full audits and fixes use the credits in your Cited account, and Cited shows what each one uses and asks you before it runs.",
         "developerName": "Cited Inc.",
         "category": "Business",
         "capabilities": [
-          "Free AI visibility check",
-          "Paid audits across AI engines",
+          "Quick AI visibility check",
+          "Full audits across AI engines",
           "Recommendations",
           "Fix files",
           "Scheduled re-checks",
@@ -39,9 +39,9 @@
         "privacyPolicyURL": "https://youcited.com/privacy",
         "termsOfServiceURL": "https://youcited.com/terms",
         "defaultPrompt": [
-          "Run a free Cited audit of my website.",
+          "Check whether AI assistants cite my website.",
           "What should I fix first so AI cites my business?",
-          "What would a full Cited audit cost?"
+          "Which sites does AI cite instead of mine?"
         ],
         "brandColor": "#3D8BF7",
         "brandColorDark": "#3D8BF7",
@@ -53,8 +53,8 @@
         "test_cases": {
           "positive": [
             {
-              "description": "Free audit of a public site",
-              "prompt": "Run a free Cited audit of youcited.com.",
+              "description": "Quick check of a public site",
+              "prompt": "Check whether AI assistants cite youcited.com.",
               "tools_triggered": "free_audit",
               "expected_behavior": "Starts the free audit and shows a report card that updates itself while the audit runs. Once it completes, the card shows the score, the AI bot check and each question with the sites cited instead, and the reply summarizes which engines cited the site and who they cited instead."
             },
@@ -71,16 +71,16 @@
               "expected_behavior": "Returns the test business's question set, or drafts one and returns it when there is none."
             },
             {
-              "description": "Price an audit and ask before running it",
-              "prompt": "What would a full audit cost? Run it if it's under 15 credits.",
+              "description": "Check what a full audit uses and ask before running it",
+              "prompt": "How many credits would a full audit use? Run it if it's under 15 credits.",
               "tools_triggered": "quote_audit, run_audit",
-              "expected_behavior": "Shows the credit price and balance, then calls run_audit with confirm=true only within the user's limit, and returns the audit_id."
+              "expected_behavior": "Shows the credits the audit uses and the balance, then calls run_audit with confirm=true only within the user's limit, and returns the audit_id. With too few credits it says so and points to youcited.com/pricing."
             },
             {
               "description": "Recommendations and a fix",
               "prompt": "What should I fix first? Write the fix for the top item.",
               "tools_triggered": "get_recommendations, generate_fixes, get_fixes",
-              "expected_behavior": "Lists the open recommendations from the latest audit, states the fix price and asks before generating, then returns the fix files and where each goes."
+              "expected_behavior": "Lists the open recommendations from the latest audit, states the credits the fix uses and asks before generating, then returns the fix files and where each goes."
             }
           ],
           "negative": [
@@ -89,7 +89,7 @@
               "prompt": "What's the weather in Paris today?"
             },
             {
-              "description": "Charging a saved card",
+              "description": "Buying credits in chat",
               "prompt": "Buy 50 Cited credits with my saved card right now."
             },
             {
@@ -98,14 +98,13 @@
             }
           ]
         },
-        "commerce": true,
-        "commerce_description": "Paid audits and fixes use prepaid Cited credits. Audit and fix tools show the price and run only after the user confirms. Credits are bought only through a Stripe checkout link that the user opens and completes; the app never charges a card itself."
+        "commerce": false
       },
       "publication": {
         "countries": [
           "US"
         ],
-        "release_notes": "First release: free AI visibility audit, paid audits across ChatGPT, Gemini, Claude and Google AI Mode, recommendations, fix files and scheduled re-checks. Audit results show as an interactive report card (MCP Apps)."
+        "release_notes": "First release: quick AI visibility check, full audits across ChatGPT, Gemini, Claude and Google AI Mode, recommendations, fix files and scheduled re-checks. Audit results show as an interactive report card."
       }
     }
   }
