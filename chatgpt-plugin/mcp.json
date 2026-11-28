@@ -3,7 +3,7 @@
   "mcpServers": {
     "cited": {
       "type": "streamable-http",
-      "url": "https://mcp.youcited.com/mcp"
+      "url": "https://mcp.youcited.com/mcp/chatgpt"
     }
   }
 }
