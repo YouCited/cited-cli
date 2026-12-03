@@ -1,7 +1,7 @@
 {
   "name": "cited",
   "title": "Cited",
-  "version": "57b4ab2a914b",
+  "version": "04a50b65265c",
   "instructions": "Cited checks whether AI assistants (ChatGPT, Gemini, Claude, Google AI Mode) cite a website when buyers ask about what it sells, and what to change so they do. Start with account_status. free_audit needs no account. For a paid audit: agent_signup (or sign in), setup_business, draft_questions, quote_audit, then run_audit, get_audit, get_recommendations and generate_fixes. When the user gives a voucher code and a website, call run_audit with url and voucher: the voucher pays for a full audit in that one call. Purchases only return checkout links for the human to open.",
   "tools": [
     {
@@ -80,7 +80,7 @@
     {
       "name": "buy_credits",
       "title": "Buy Credits",
-      "description": "Get a Stripe checkout link for a credit pack (pack_id) or for one audit (one_audit=true; works before the account is claimed), or redeem a voucher_code. Without arguments it lists the packs. A link only starts a purchase: the human pays in the browser, and nothing is bought until account_status shows the new balance. 1 credit = $1.",
+      "description": "Get a Stripe checkout link for a credit pack (pack_id) or for one audit (one_audit=true; works before the account is claimed), or add a voucher's credits to the account (voucher_code). Not for auditing a website with a voucher: when the user gives a voucher and a website, call run_audit with url and voucher instead, which runs the audit in one call. Without arguments it lists the packs. A link only starts a purchase: the human pays in the browser, and nothing is bought until account_status shows the new balance. 1 credit = $1.",
       "input_schema": {
         "type": "object",
         "properties": {
@@ -94,7 +94,7 @@
           },
           "voucher_code": {
             "type": "string",
-            "description": "Redeem a voucher for free credits."
+            "description": "Adds a voucher's credits to the account, with no audit. For an audit of a website paid by a voucher, use run_audit (url, voucher)."
           },
           "save_card": {
             "type": "boolean",
