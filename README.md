@@ -224,7 +224,7 @@ The tools are defined once, in the Cited API. The hosted server at `mcp.youcited
 | `get_agent_brief` | `cited business brief` | What to focus on next |
 | `draft_questions` | `cited audit questions` | Draft, extend or replace the buyer questions |
 | `quote_audit` | `cited audit quote` | What an audit costs, and the models |
-| `run_audit` | `cited audit run` | Run a paid audit (asks before spending) |
+| `run_audit` | `cited audit run` | Run a paid audit (asks before spending), or a full audit a voucher pays for (`--site`, `--voucher`; no login needed) |
 | `get_audit` | `cited audit get` | List audits, or one audit's status and report |
 | `compare_audits` | `cited audit compare` | Citations won and lost between two audits |
 | `schedule_recheck` | `cited audit schedule` | Re-run the audit every N days, with alerts |
@@ -289,6 +289,9 @@ cited audit quote
 cited audit run                             # shows the price and asks; --yes to skip
 cited audit get --wait                      # status, then the report
 
+# Have a voucher? It pays for a full audit of a site in one step, with or without an account
+cited audit run --site example.com --voucher CITED-XXXX-XXXX-XXXX
+
 # 5. What to change
 cited recommend list
 cited recommend set <item_key> dismissed
@@ -346,6 +349,7 @@ cited audit free URL [--token TOKEN] [--wait/--no-wait]
 cited audit questions [-q ...] [--regenerate] [--add] [--count N] [--focus TEXT] [--job ID]
 cited audit quote [-m MODEL ...]
 cited audit run [-m MODEL ...] [--engine ...] [--country CC] [--deep] [--yes]
+cited audit run --site URL --voucher CODE [--yes]
 cited audit get [AUDIT_ID] [--answers] [--wait] [--limit N]
 cited audit compare AUDIT_ID [--baseline ID]
 cited audit schedule [--every DAYS | --off] [--email/--no-email] [--webhook URL]

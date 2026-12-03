@@ -70,6 +70,11 @@ def _cli(runner, cli_app, *args):
         ),
         (["audit", "quote", "-m", "gpt-5"], "quote_audit", {"models": ["gpt-5"]}),
         (["audit", "run", "--yes"], "run_audit", {"confirm": True}),
+        (
+            ["audit", "run", "--site", "acme.com", "--voucher", "CITED-AAAA"],
+            "run_audit",
+            {"url": "acme.com", "voucher": "CITED-AAAA"},
+        ),
         (["audit", "get"], "get_audit", {}),
         (["audit", "get", "a1", "--answers"], "get_audit",
          {"audit_id": "a1", "include_answers": True}),
@@ -130,6 +135,106 @@ def test_spending_without_yes_in_json_mode_only_quotes(runner, cli_app, tool_cal
     assert result.exit_code == 0
     assert json.loads(result.output)["confirmation_required"] is True
     assert calls == [("run_audit", {})]
+
+
+def test_voucher_audit_needs_both_the_site_and_the_code(runner, cli_app, tool_calls):
+    calls, _ = tool_calls
+    assert _cli(runner, cli_app, "audit", "run", "--voucher", "CITED-AAAA").exit_code == 2
+    assert _cli(runner, cli_app, "audit", "run", "--site", "acme.com").exit_code == 2
+    assert calls == []
+
+
+def test_voucher_audit_works_without_a_login(runner, cli_app, creds):
+    """No saved login or key: the call goes out with no credentials."""
+    seen: dict = {}
+
+    def _handler(request: httpx.Request) -> httpx.Response:
+        seen["headers"] = request.headers
+        return httpx.Response(200, json={"status": "pending", "in_account": False})
+
+    with respx.mock:
+        respx.post(f"{API}/agent/tools/run_audit").mock(side_effect=_handler)
+        result = _cli(
+            runner, cli_app, "audit", "run", "--site", "acme.com", "--voucher", "CITED-AAAA"
+        )
+    assert result.exit_code == 0, result.output
+    assert "cookie" not in seen["headers"]
+    assert "x-agent-api-key" not in seen["headers"]
+
+
+def test_voucher_audit_without_an_account_shows_the_claim_link_and_code(
+    runner, cli_app, tool_calls
+):
+    _, responses = tool_calls
+    responses["run_audit"] = (
+        200,
+        {
+            "audit_type": "full",
+            "in_account": False,
+            "status": "processing",
+            "domain": "acme.com",
+            "share_url": "https://youcited.com/share/instant_ab",
+            "voucher": {"code": "CITED-AAAA", "applied": True},
+            "account": {
+                "claim_url": "https://youcited.com/claim/tok",
+                "claim_code": "123456",
+                "expires_at": "2026-12-10T00:00:00+00:00",
+            },
+            "next_step": "Call run_audit again with the same url and voucher",
+        },
+    )
+    result = runner.invoke(
+        cli_app,
+        ["--env", "dev", "--text", "audit", "run", "--site", "acme.com",
+         "--voucher", "CITED-AAAA"],
+    )
+    assert result.exit_code == 0, result.output
+    text = " ".join(result.output.split())
+    assert "https://youcited.com/share/instant_ab" in text
+    assert "https://youcited.com/claim/tok" in text
+    assert "123456" in text
+    assert "cited audit run --site acme.com --voucher CITED-AAAA" in text
+
+
+def test_voucher_audit_in_the_account_points_at_audit_get(runner, cli_app, tool_calls):
+    _, responses = tool_calls
+    responses["run_audit"] = (
+        200,
+        {
+            "audit_type": "full",
+            "in_account": True,
+            "audit_id": "a1",
+            "status": "pending",
+            "domain": "acme.com",
+            "credits_charged": 10,
+            "balance": 5,
+            "voucher": {"code": "CITED-AAAA", "applied": True},
+        },
+    )
+    result = runner.invoke(
+        cli_app,
+        ["--env", "dev", "--text", "audit", "run", "--site", "acme.com",
+         "--voucher", "CITED-AAAA"],
+    )
+    assert result.exit_code == 0, result.output
+    assert "cited audit get a1 --wait" in " ".join(result.output.split())
+
+
+def test_voucher_already_in_the_account_asks_before_spending(runner, cli_app, tool_calls):
+    calls, responses = tool_calls
+    responses["run_audit"] = (
+        200,
+        {"confirmation_required": True, "credits": 10, "balance": 15, "enough": True,
+         "message": "Ask the user to approve it"},
+    )
+    result = _cli(runner, cli_app, "audit", "run", "--site", "acme.com", "--voucher", "CITED-AAAA")
+    assert result.exit_code == 0
+    assert json.loads(result.output)["confirmation_required"] is True
+    assert calls == [("run_audit", {"url": "acme.com", "voucher": "CITED-AAAA"})]
+
+    calls.clear()
+    _cli(runner, cli_app, "audit", "run", "--site", "acme.com", "--voucher", "CITED-AAAA", "--yes")
+    assert calls == [("run_audit", {"url": "acme.com", "voucher": "CITED-AAAA", "confirm": True})]
 
 
 def test_free_audit_waits_for_the_report(runner, cli_app, tool_calls, monkeypatch):

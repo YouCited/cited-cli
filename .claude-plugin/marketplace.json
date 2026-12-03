@@ -12,7 +12,7 @@
       "name": "cited",
       "source": "./cited-plugins",
       "description": "Check whether AI assistants cite a business, and make the fixes that get it cited",
-      "version": "0.5.0",
+      "version": "0.5.1",
       "author": {
         "name": "Cited",
         "email": "support@youcited.com"

@@ -150,7 +150,7 @@ Start with `account_status`: it says who is signed in, the credit balance, the b
 | `get_agent_brief` | What to focus on next for a business | yes |
 | `draft_questions` | Draft, extend or replace the buyer questions the audit asks | yes |
 | `quote_audit` | What an audit costs, the balance and the models | yes |
-| `run_audit` | Run a paid audit; returns the price first, spends only with `confirm=true` | yes |
+| `run_audit` | Run a paid audit; returns the price first, spends only with `confirm=true`. With `url` and `voucher`, the voucher pays for a full audit of that site in one call | yes (no with a voucher) |
 | `get_audit` | List audits, or one audit's status and report | yes |
 | `compare_audits` | Citations won and lost against an earlier audit | yes |
 | `schedule_recheck` | Re-run the audit every N days, email and webhook alerts | yes |

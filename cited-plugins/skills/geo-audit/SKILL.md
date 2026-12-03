@@ -29,6 +29,15 @@ Call `account_status` first. It says who is signed in, the credit balance, the b
 
 Recommendations are written automatically after a paid audit. Continue with the `geo-recommend` skill.
 
+## Audit paid by a voucher
+
+When the user gives a voucher code and a website, call `run_audit` with `url` and `voucher`. That one call runs a full audit the voucher pays for: no `setup_business`, `draft_questions` or `confirm`.
+
+- Signed in: the result has `audit_id`. Poll `get_audit` as in step 7. Credits left over stay in the account.
+- Not signed in: the result has `share_url` (the report page) and `account.claim_url` with `account.claim_code`. Give the user all three, then call `run_audit` again with the same `url` and `voucher` until `status` is `"completed"`. It never charges twice.
+- `confirmation_required` means the voucher was redeemed into the account earlier, so the audit spends the balance: ask the user, then repeat with `confirm=true`.
+- An error means the voucher can't pay for the audit. Tell the user why. Do not run `free_audit` in its place unless they ask.
+
 ## Rules
 
 - Never spend credits or start a purchase without the user's go-ahead.

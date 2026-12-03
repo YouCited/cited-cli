@@ -262,6 +262,59 @@ def _confirm_and_rerun(
     return call(ctx, name, {**args, "confirm": True})
 
 
+def _voucher(data: dict[str, Any], console: Console) -> None:
+    """An audit a voucher paid for (``cited audit run --site ... --voucher ...``)."""
+    domain = data.get("domain")
+    code = (data.get("voucher") or {}).get("code")
+    if data.get("in_account"):
+        console.print(
+            f"Voucher {code} paid for a full audit of {domain}. It is in your account "
+            "and takes 5 to 10 minutes.",
+            markup=False,
+        )
+        render_kv(
+            "Audit",
+            {k: data.get(k) for k in ("audit_id", "status", "credits_charged", "balance")
+             if data.get(k) is not None},
+            console,
+        )
+        console.print(f"→ cited audit get {data.get('audit_id')} --wait", markup=False)
+        return
+
+    if data.get("status") == "completed":
+        summary = data.get("executive_summary")
+        if isinstance(summary, dict):
+            if summary.get("headline"):
+                console.print(summary["headline"], markup=False)
+            for point in summary.get("points") or []:
+                console.print(f"  • {point}", markup=False)
+        score = _score_text(data.get("score"))
+        if score:
+            console.print(f"Score: {score}", markup=False)
+    else:
+        console.print(
+            f"Voucher {code} paid for a full audit of {domain}. It takes 5 to 10 minutes; "
+            "the report page fills in as it runs.",
+            markup=False,
+        )
+    if data.get("share_url"):
+        console.print(f"Report: {data['share_url']}", markup=False)
+    if data.get("pdf_url"):
+        console.print(f"PDF: {data['pdf_url']}", markup=False)
+    account = data.get("account")
+    if isinstance(account, dict) and account.get("claim_url"):
+        until = f" before {account['expires_at']}" if account.get("expires_at") else ""
+        console.print(
+            f"Keep this audit: open {account['claim_url']}{until}, sign in or create a "
+            f"free account, and enter the code {account.get('claim_code')}.",
+            markup=False,
+        )
+    if data.get("status") != "completed" or isinstance(data.get("next_step"), str):
+        console.print(
+            f"→ Check on it: cited audit run --site {domain} --voucher {code}", markup=False
+        )
+
+
 @audit_app.command("run")
 def run_audit(
     ctx: typer.Context,
@@ -272,9 +325,30 @@ def run_audit(
     ] = None,
     country: Annotated[str | None, typer.Option("--country")] = None,
     deep: Annotated[bool, typer.Option("--deep", help="Deeper recommendations")] = False,
+    site: Annotated[
+        str | None,
+        typer.Option("--site", help="Website to audit with --voucher, e.g. example.com"),
+    ] = None,
+    voucher: Annotated[
+        str | None,
+        typer.Option("--voucher", help="Voucher code that pays for a full audit of --site"),
+    ] = None,
     yes: Annotated[bool, typer.Option("--yes", "-y", help="Spend without asking")] = False,
 ) -> None:
-    """Run a paid audit of the question set. Asks before spending unless --yes."""
+    """Run a paid audit of the question set. Asks before spending unless --yes.
+
+    With --site and --voucher the voucher pays for a full audit of that website
+    in one step, with or without an account.
+    """
+    if voucher or site:
+        if not (voucher and site):
+            raise typer.BadParameter("--site and --voucher go together")
+        result, out = _confirm_and_rerun(
+            ctx, "run_audit", {"url": site, "voucher": voucher}, yes
+        )
+        formatter = render if result.get("confirmation_required") else _voucher
+        print_result(result, out, human_formatter=formatter)
+        return
     args = clean(
         {
             "business_id": business,
