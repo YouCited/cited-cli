@@ -26,7 +26,7 @@ The agent tools are defined **once**, in the backend (`backend/services/agent_to
 
 This repo holds **thin clients** of those endpoints. `cited-mcp` lists the manifest and forwards each call; every CLI data command turns its options into one tool call. Tool behavior, wording and next steps change in the backend, not here. To add or change a tool, change the backend first, then add or adjust the CLI command, then refresh the bundled snapshot.
 
-The tools (19): `free_audit`, `agent_signup`, `account_status`, `search_docs` (no login), `buy_credits`, `setup_business`, `get_business`, `get_agent_brief`, `draft_questions`, `quote_audit`, `run_audit`, `get_audit`, `compare_audits`, `schedule_recheck`, `get_recommendations`, `update_recommendation`, `generate_fixes`, `get_fixes`, `update_fix`. `run_audit` and `generate_fixes` return `{"confirmation_required": true, ...price}` unless called with `confirm=true`.
+The tools (19): `free_audit`, `agent_signup`, `account_status`, `search_docs` (no login), `buy_credits`, `setup_business`, `get_business`, `get_agent_brief`, `draft_questions`, `quote_audit`, `run_audit`, `get_audit`, `compare_audits`, `schedule_recheck`, `get_recommendations`, `update_recommendation`, `generate_fixes`, `get_fixes`, `update_fix`. `run_audit` and `generate_fixes` return `{"confirmation_required": true, ...price}` unless called with `confirm=true`. `run_audit` with `url` and `voucher` (`cited audit run --site ... --voucher ...`) is the one-step audit a voucher pays for; it works without a login.
 
 ## Commands
 

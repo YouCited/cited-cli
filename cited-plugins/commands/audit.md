@@ -14,4 +14,6 @@ If `$ARGUMENTS` names a website, business or business ID, use it. Otherwise call
 
 Follow the geo-audit skill: `account_status` first, the free audit when there is no account, otherwise the question set, the quote, `run_audit` once the user approves the price, then `get_audit` until it finishes. Present the results with what to fix first.
 
+If the user gives a voucher code and a website, call `run_audit` with `url` and `voucher` instead: the voucher pays for a full audit in that one call (see "Audit paid by a voucher" in the geo-audit skill).
+
 After showing results, offer the geo-recommend workflow for the fixes.
