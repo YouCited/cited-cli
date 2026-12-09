@@ -1,7 +1,7 @@
 {
   "name": "cited",
   "title": "Cited",
-  "version": "04a50b65265c",
+  "version": "8d4679b4f8e0",
   "instructions": "Cited checks whether AI assistants (ChatGPT, Gemini, Claude, Google AI Mode) cite a website when buyers ask about what it sells, and what to change so they do. Start with account_status. free_audit needs no account. For a paid audit: agent_signup (or sign in), setup_business, draft_questions, quote_audit, then run_audit, get_audit, get_recommendations and generate_fixes. When the user gives a voucher code and a website, call run_audit with url and voucher: the voucher pays for a full audit in that one call. Purchases only return checkout links for the human to open.",
   "tools": [
     {
@@ -415,7 +415,7 @@
     {
       "name": "run_audit",
       "title": "Run Audit",
-      "description": "Run a paid audit of the business's question set: every question goes to the standard models (or the models you pass), once each, and recommendations follow automatically. Spends credits: without confirm=true it only returns the cost, so ask the user, then call again with confirm=true. Credits come back if the run fails. Returns audit_id; poll get_audit. With a voucher code: pass url (the website) and voucher, and the voucher pays for a standard audit of that site in this one call, with no setup_business, draft_questions or confirm (Cited drafts the questions). Signed in, the audit and any credits left over go to the account. With no account it still runs: the result has a report page and a claim link and code for the user to keep it.",
+      "description": "Run a full audit, in one of two ways. 1) The user gave a voucher code and a website: pass url (the website) and voucher, and the voucher pays for a standard audit of that site in this one call, with no setup_business, draft_questions or confirm (Cited drafts the questions), and no link or browser. Signed in, the audit and any credits left over go to the account. With no account it still runs: the result has a report page and a claim link and code for the user to keep it. 2) Otherwise, a paid audit of the business's question set: every question goes to the standard models (or the models you pass), once each, and recommendations follow automatically. Spends credits: without confirm=true it only returns the cost, so ask the user, then call again with confirm=true. Credits come back if the run fails. Returns audit_id; poll get_audit.",
       "input_schema": {
         "type": "object",
         "properties": {
