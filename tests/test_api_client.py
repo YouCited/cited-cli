@@ -194,12 +194,12 @@ def test_resolve_agent_api_key_order(tmp_path, monkeypatch):
     config.get.return_value = None
     monkeypatch.delenv("CITED_AGENT_API_KEY", raising=False)
 
-    assert resolve_agent_api_key(config, "dev", store=store) == "cak_saved"
-    store.get_agent_key.assert_called_with("dev")
+    assert resolve_agent_api_key(config, "local", store=store) == "cak_saved"
+    store.get_agent_key.assert_called_with("local")
     config.get.return_value = "cak_config"
-    assert resolve_agent_api_key(config, "dev", store=store) == "cak_config"
+    assert resolve_agent_api_key(config, "local", store=store) == "cak_config"
     monkeypatch.setenv("CITED_AGENT_API_KEY", "cak_env")
-    assert resolve_agent_api_key(config, "dev", store=store) == "cak_env"
+    assert resolve_agent_api_key(config, "local", store=store) == "cak_env"
 
 
 def test_token_store_agent_key_file_fallback(tmp_path, monkeypatch):
@@ -210,14 +210,14 @@ def test_token_store_agent_key_file_fallback(tmp_path, monkeypatch):
     monkeypatch.setattr("cited_core.auth.store.CREDENTIALS_FILE", creds)
     monkeypatch.setattr("cited_core.auth.store.TokenStore._has_keyring", lambda self: False)
     store = TokenStore()
-    store.save_token("dev", "jwt")
-    store.save_agent_key("dev", "cak_x")
-    assert store.get_agent_key("dev") == "cak_x"
+    store.save_token("local", "jwt")
+    store.save_agent_key("local", "cak_x")
+    assert store.get_agent_key("local") == "cak_x"
     assert store.get_agent_key("prod") is None
-    assert store.get_token("dev") == "jwt"
-    store.delete_agent_key("dev")
-    assert store.get_agent_key("dev") is None
-    assert store.get_token("dev") == "jwt"
+    assert store.get_token("local") == "jwt"
+    store.delete_agent_key("local")
+    assert store.get_agent_key("local") is None
+    assert store.get_token("local") == "jwt"
 
 
 @pytest.mark.parametrize(

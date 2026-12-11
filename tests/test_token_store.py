@@ -13,7 +13,7 @@ from keyring.errors import KeyringLocked
 
 from cited_core.auth.store import TokenStore
 
-API = "https://dev.youcited.com"
+API = "http://localhost:8000"
 
 
 class DeniedKeychain(KeyringBackend):
@@ -74,7 +74,7 @@ def test_free_audit_never_reads_the_keychain(runner, cli_app, denied, monkeypatc
     monkeypatch.setattr(DeniedKeychain, "get_password", lambda *a: pytest.fail("keychain read"))
     respx.post(f"{API}/agent/tools/free_audit").mock(side_effect=_free)
     result = runner.invoke(
-        cli_app, ["--env", "dev", "--json", "audit", "free", "acme.com", "--no-wait"]
+        cli_app, ["--env", "local", "--json", "audit", "free", "acme.com", "--no-wait"]
     )
     assert result.exit_code == 0, result.output
     assert "x-agent-api-key" not in seen[0]
@@ -90,6 +90,6 @@ def test_status_runs_when_the_keychain_is_denied(runner, cli_app, denied):
         return httpx.Response(200, json={"logged_in": False})
 
     respx.post(f"{API}/agent/tools/account_status").mock(side_effect=_status)
-    result = runner.invoke(cli_app, ["--env", "dev", "--json", "status"])
+    result = runner.invoke(cli_app, ["--env", "local", "--json", "status"])
     assert result.exit_code == 0, result.output
     assert sent == [{}]

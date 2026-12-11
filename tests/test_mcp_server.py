@@ -11,7 +11,7 @@ import respx
 from cited_core.api.client import CitedClient
 from cited_core.tools import bundled_manifest, tool_names
 
-API = "https://dev.youcited.com"
+API = "http://localhost:8000"
 
 EXPECTED_TOOLS = [*tool_names(bundled_manifest()), "login", "logout"]
 
@@ -22,7 +22,7 @@ def session(creds, monkeypatch):
 
     monkeypatch.setattr("cited_mcp.server.webbrowser.open", lambda url: True)
     s = CitedSession(
-        client=CitedClient(API), env="dev", api_url=API, manifest=bundled_manifest(), store=creds
+        client=CitedClient(API), env="local", api_url=API, manifest=bundled_manifest(), store=creds
     )
     yield s
     if s.pending_login is not None:
@@ -76,7 +76,7 @@ def test_agent_signup_keeps_the_key_local(session, creds):
     )
     result = call(session, "agent_signup", {})
     assert "cak_new" not in result.content[0].text
-    assert creds.get_agent_key("dev") == "cak_new"
+    assert creds.get_agent_key("local") == "cak_new"
     assert session.client.agent_api_key == "cak_new"
 
 
@@ -95,21 +95,21 @@ def test_login_starts_a_browser_sign_in_then_finishes(session, creds):
         )
         done = call(session, "login", {}).structured_content
     assert done["success"] is True and "a@b.co" in done["message"]
-    assert creds.get_token("dev") == "jwt-token"
+    assert creds.get_token("local") == "jwt-token"
     assert session.client.token == "jwt-token"
 
 
 def test_logout_forgets_the_session_then_the_agent_key(session, creds):
     from cited_mcp.server import call
 
-    creds.save_token("dev", "jwt")
+    creds.save_token("local", "jwt")
     session.client.set_token("jwt")
     session.client.set_agent_api_key("cak_x")
-    creds.save_agent_key("dev", "cak_x")
+    creds.save_agent_key("local", "cak_x")
     assert "Signed out" in call(session, "logout", {}).structured_content["message"]
-    assert creds.get_token("dev") is None
+    assert creds.get_token("local") is None
     assert "agent key" in call(session, "logout", {}).structured_content["message"]
-    assert creds.get_agent_key("dev") is None
+    assert creds.get_agent_key("local") is None
     assert call(session, "logout", {}).structured_content["success"] is False
 
 

@@ -64,7 +64,7 @@ def main_callback(
         bool, typer.Option("--text", "-t", help="Output as human-readable text (overrides config)")
     ] = False,
     env: Annotated[
-        str | None, typer.Option("--env", "-e", help="Target environment (dev, prod, local)")
+        str | None, typer.Option("--env", "-e", help="Target environment (prod, local)")
     ] = None,
     profile: Annotated[
         str | None, typer.Option("--profile", "-p", help="Config profile to use")
@@ -133,7 +133,7 @@ def login(
     ] = None,
     provider: Annotated[
         str | None,
-        typer.Option(help="OAuth provider: google, microsoft, github"),
+        typer.Option(help="Sign-in provider: google"),
     ] = None,
 ) -> None:
     """Log in to Cited. Opens browser by default, or use --email for password login."""
@@ -156,7 +156,7 @@ def register(
     ] = None,
     provider: Annotated[
         str | None,
-        typer.Option(help="OAuth provider: google, microsoft, github"),
+        typer.Option(help="Sign-in provider: google"),
     ] = None,
 ) -> None:
     """Register a new Cited account. Opens browser or use --email."""
