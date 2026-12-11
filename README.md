@@ -350,7 +350,7 @@ cited audit questions [-q ...] [--regenerate] [--add] [--count N] [--focus TEXT]
 cited audit quote [-m MODEL ...]
 cited audit run [-m MODEL ...] [--engine ...] [--country CC] [--deep] [--yes]
 cited audit run --site URL --voucher CODE [--yes]
-cited audit get [AUDIT_ID] [--answers] [--wait] [--limit N]
+cited audit get [AUDIT_ID] [--question N] [--answers] [--wait] [--limit N]
 cited audit compare AUDIT_ID [--baseline ID]
 cited audit schedule [--every DAYS | --off] [--email/--no-email] [--webhook URL]
 

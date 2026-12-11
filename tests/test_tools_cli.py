@@ -78,6 +78,8 @@ def _cli(runner, cli_app, *args):
         (["audit", "get"], "get_audit", {}),
         (["audit", "get", "a1", "--answers"], "get_audit",
          {"audit_id": "a1", "include_answers": True}),
+        (["audit", "get", "a1", "--question", "3"], "get_audit",
+         {"audit_id": "a1", "question": "3"}),
         (["audit", "compare", "a2", "--baseline", "a1"], "compare_audits",
          {"audit_id": "a2", "baseline_audit_id": "a1"}),
         (["audit", "schedule", "--every", "14", "--no-email"], "schedule_recheck",
@@ -334,3 +336,59 @@ def test_free_audit_says_when_a_result_is_cached(runner, cli_app, tool_calls):
     result = runner.invoke(cli_app, ["--env", "local", "audit", "free", "acme.com"])
     assert "Checked Oct 27" in result.output
     assert "Cached" not in result.output
+
+
+def test_audit_get_lists_the_questions_and_shows_one_on_request(runner, cli_app, tool_calls):
+    _, responses = tool_calls
+    responses["get_audit"] = (
+        200,
+        {
+            "audit_id": "a1",
+            "status": "completed",
+            "summary": {"headline": "Cited in 2 of 8 answers."},
+            "questions": [
+                {
+                    "number": 1,
+                    "question": "Who roasts the best coffee?",
+                    "status": "cited",
+                    "models_answered": 8,
+                    "models_citing": 2,
+                    "cited_by": ["ChatGPT · gpt-6-astra"],
+                }
+            ],
+            "recommendations": {"next_step": "Call get_recommendations with this audit_id."},
+        },
+    )
+    result = runner.invoke(cli_app, ["--env", "local", "--text", "audit", "get", "a1"])
+    assert result.exit_code == 0, result.output
+    text = " ".join(result.output.split())
+    assert "Who roasts the best coffee?" in text
+    assert "2 of 8" in text
+    assert "cited audit get <audit_id> --question <#>" in text
+
+    responses["get_audit"] = (
+        200,
+        {
+            "audit_id": "a1",
+            "status": "completed",
+            "question": {
+                "number": 1,
+                "question": "Who roasts the best coffee?",
+                "models": [
+                    {"name": "ChatGPT · gpt-6-astra", "cited": True, "visible": True,
+                     "answer": "Acme Roasters is one option.",
+                     "cited_instead": ["rival-one.com"]},
+                    {"name": "Google AI Mode", "cited": None, "visible": None, "answer": None},
+                ],
+            },
+        },
+    )
+    result = runner.invoke(
+        cli_app, ["--env", "local", "--text", "audit", "get", "a1", "--question", "1"]
+    )
+    assert result.exit_code == 0, result.output
+    text = " ".join(result.output.split())
+    assert "ChatGPT · gpt-6-astra: cited" in text
+    assert "Acme Roasters is one option." in text
+    assert "Cited instead: rival-one.com" in text
+    assert "Google AI Mode: no answer" in text
