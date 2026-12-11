@@ -10,7 +10,7 @@ import respx
 from cited_core.api.client import CitedClient
 from cited_core.tools import bundled_manifest, call_tool, fetch_manifest, run_tool, tool_names
 
-API = "https://dev.youcited.com"
+API = "http://localhost:8000"
 
 EXPECTED_TOOLS = [
     "free_audit",
@@ -111,10 +111,10 @@ def test_agent_signup_saves_the_key_and_never_returns_it(creds):
         )
     )
     client = CitedClient(API)
-    result, status = run_tool(client, "dev", "agent_signup", {}, store=creds)
+    result, status = run_tool(client, "local", "agent_signup", {}, store=creds)
     assert status == 200
     assert "api_key" not in result and "cak_secret" not in json.dumps(result)
     assert result["api_key_saved"] is True
     assert result["next_steps"][1] == "Show the claim"
-    assert creds.get_agent_key("dev") == "cak_secret"
+    assert creds.get_agent_key("local") == "cak_secret"
     assert client.agent_api_key == "cak_secret"

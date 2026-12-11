@@ -12,7 +12,9 @@ requires-python = ">=3.11"
 authors = [{ name = "Cited", email = "support@youcited.com" }]
 dependencies = [
     "cited-core>=0.8.1",
-    "typer>=0.15.0",
+    # typer 0.29 depends on pydantic, whose Rust core the Homebrew formula would
+    # have to compile (see CLAUDE.md, "Homebrew tap repo").
+    "typer>=0.15.0,<0.29",
     "rich>=13.0.0",
 ]
 

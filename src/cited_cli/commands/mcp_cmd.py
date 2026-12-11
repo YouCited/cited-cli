@@ -13,7 +13,7 @@ mcp_app = typer.Typer(help="MCP server for AI agent integration.", no_args_is_he
 def mcp_serve(
     env: Annotated[
         str | None,
-        typer.Option("--env", "-e", help="Target environment (dev, prod, local)"),
+        typer.Option("--env", "-e", help="Target environment (prod, local)"),
     ] = None,
 ) -> None:
     """Start the MCP server (stdio transport) for AI agent tool calls."""

@@ -8,7 +8,7 @@ import httpx
 import pytest
 import respx
 
-API = "https://dev.youcited.com"
+API = "http://localhost:8000"
 
 
 @pytest.fixture
@@ -31,7 +31,7 @@ def tool_calls(creds):
 
 
 def _cli(runner, cli_app, *args):
-    return runner.invoke(cli_app, ["--env", "dev", "--json", *args])
+    return runner.invoke(cli_app, ["--env", "local", "--json", *args])
 
 
 @pytest.mark.parametrize(
@@ -185,7 +185,7 @@ def test_voucher_audit_without_an_account_shows_the_claim_link_and_code(
     )
     result = runner.invoke(
         cli_app,
-        ["--env", "dev", "--text", "audit", "run", "--site", "acme.com",
+        ["--env", "local", "--text", "audit", "run", "--site", "acme.com",
          "--voucher", "CITED-AAAA"],
     )
     assert result.exit_code == 0, result.output
@@ -213,7 +213,7 @@ def test_voucher_audit_in_the_account_points_at_audit_get(runner, cli_app, tool_
     )
     result = runner.invoke(
         cli_app,
-        ["--env", "dev", "--text", "audit", "run", "--site", "acme.com",
+        ["--env", "local", "--text", "audit", "run", "--site", "acme.com",
          "--voucher", "CITED-AAAA"],
     )
     assert result.exit_code == 0, result.output
@@ -277,11 +277,11 @@ def test_signup_never_prints_the_key(runner, cli_app, tool_calls, creds):
     result = _cli(runner, cli_app, "agent", "signup")
     assert result.exit_code == 0
     assert "cak_secret" not in result.output
-    assert creds.get_agent_key("dev") == "cak_secret"
+    assert creds.get_agent_key("local") == "cak_secret"
 
 
 def test_saved_agent_key_is_sent(runner, cli_app, creds):
-    creds.save_agent_key("dev", "cak_saved")
+    creds.save_agent_key("local", "cak_saved")
     with respx.mock:
         route = respx.post(f"{API}/agent/tools/account_status").mock(
             return_value=httpx.Response(200, json={"signed_in": True})
@@ -297,7 +297,7 @@ def test_human_output_names_commands_not_tools(runner, cli_app, tool_calls):
         {"created": True, "business": {"id": "b1", "name": "Acme"},
          "next_step": "Call draft_questions to draft the buyer questions to audit."},
     )
-    result = runner.invoke(cli_app, ["--env", "dev", "business", "setup", "-w", "acme.com"])
+    result = runner.invoke(cli_app, ["--env", "local", "business", "setup", "-w", "acme.com"])
     assert result.exit_code == 0, result.output
     assert "cited audit questions" in result.output
     assert "draft_questions" not in result.output
@@ -306,7 +306,7 @@ def test_human_output_names_commands_not_tools(runner, cli_app, tool_calls):
 def test_expired_login_says_to_sign_in_again(runner, cli_app, tool_calls):
     _, responses = tool_calls
     responses["account_status"] = (401, {"detail": "Invalid session"})
-    result = runner.invoke(cli_app, ["--env", "dev", "status"])
+    result = runner.invoke(cli_app, ["--env", "local", "status"])
     assert result.exit_code == 2
     assert "Invalid session" in result.output
     assert "cited login" in result.output
@@ -323,7 +323,7 @@ def test_free_audit_says_when_a_result_is_cached(runner, cli_app, tool_calls):
         "report_token": "tok",
     }
     responses["free_audit"] = (200, report)
-    result = runner.invoke(cli_app, ["--env", "dev", "audit", "free", "acme.com"])
+    result = runner.invoke(cli_app, ["--env", "local", "audit", "free", "acme.com"])
     assert result.exit_code == 0, result.output
     # Rich wraps at the console width, which differs by OS.
     text = " ".join(result.output.split())
@@ -331,6 +331,6 @@ def test_free_audit_says_when_a_result_is_cached(runner, cli_app, tool_calls):
     assert "cached for 24 hours" in text
 
     responses["free_audit"] = (200, {**report, "reused": False})
-    result = runner.invoke(cli_app, ["--env", "dev", "audit", "free", "acme.com"])
+    result = runner.invoke(cli_app, ["--env", "local", "audit", "free", "acme.com"])
     assert "Checked Oct 27" in result.output
     assert "Cached" not in result.output

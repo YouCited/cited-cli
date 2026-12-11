@@ -17,7 +17,7 @@ from cited_core.config.manager import ConfigManager
 
 auth_app = typer.Typer(name="auth", help="Authentication commands.")
 
-_VALID_PROVIDERS = ("google", "microsoft", "github")
+_VALID_PROVIDERS = ("google",)
 
 
 def _get_ctx(ctx: typer.Context) -> tuple[OutputContext, ConfigManager, str]:
@@ -273,7 +273,7 @@ def login(
     ] = None,
     provider: Annotated[
         str | None,
-        typer.Option(help="OAuth provider: google, microsoft, github"),
+        typer.Option(help="Sign-in provider: google"),
     ] = None,
 ) -> None:
     """Log in to Cited. Opens browser by default, or use --email for password login."""
@@ -296,7 +296,7 @@ def register(
     ] = None,
     provider: Annotated[
         str | None,
-        typer.Option(help="OAuth provider: google, microsoft, github"),
+        typer.Option(help="Sign-in provider: google"),
     ] = None,
 ) -> None:
     """Register a new Cited account. Opens browser or use --email."""

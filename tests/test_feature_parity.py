@@ -82,7 +82,7 @@ def _mcp_tools() -> set[str]:
     from cited_mcp.server import CitedSession, tool_list
 
     session = CitedSession(
-        client=CitedClient("http://localhost"), env="dev", api_url="http://localhost",
+        client=CitedClient("http://localhost"), env="local", api_url="http://localhost",
         manifest=bundled_manifest(),
     )
     return {t.name for t in tool_list(session)}

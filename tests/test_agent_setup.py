@@ -106,11 +106,11 @@ def test_unknown_client(runner, cli_app, home):
 
 def test_env_dev_uses_dev_mcp_url(runner, cli_app, home):
     result = runner.invoke(
-        cli_app, ["--env", "dev", "--json", "agent", "setup", "-c", "cursor", "--yes"]
+        cli_app, ["--env", "local", "--json", "agent", "setup", "-c", "cursor", "--yes"]
     )
     assert result.exit_code == 0, result.output
     cfg = json.loads((home / ".cursor" / "mcp.json").read_text())
-    assert cfg["mcpServers"]["cited"] == {"url": "https://mcpdev.youcited.com/mcp"}
+    assert cfg["mcpServers"]["cited"] == {"url": "http://localhost:8080/mcp"}
 
 
 # --- Cursor -------------------------------------------------------------------

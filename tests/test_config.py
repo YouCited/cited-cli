@@ -9,12 +9,12 @@ def test_config_set_and_get(runner, cli_app, tmp_path, monkeypatch):
     monkeypatch.setattr("cited_core.config.constants.CONFIG_DIR", config_dir)
     monkeypatch.setattr("cited_core.config.constants.CONFIG_FILE", config_file)
 
-    result = runner.invoke(cli_app, ["config", "set", "environment", "dev"])
+    result = runner.invoke(cli_app, ["config", "set", "environment", "local"])
     assert result.exit_code == 0
 
     result = runner.invoke(cli_app, ["config", "get", "environment"])
     assert result.exit_code == 0
-    assert "dev" in result.output
+    assert "local" in result.output
 
 
 def test_config_set_invalid_key(runner, cli_app, tmp_path, monkeypatch):
@@ -46,7 +46,7 @@ def test_config_environments(runner, cli_app, tmp_path, monkeypatch):
     result = runner.invoke(cli_app, ["config", "environments"])
     assert result.exit_code == 0
     assert "prod" in result.output
-    assert "dev" in result.output
+    assert "local" in result.output
 
 
 def test_config_environments_json(runner, cli_app, tmp_path, monkeypatch):
@@ -59,7 +59,7 @@ def test_config_environments_json(runner, cli_app, tmp_path, monkeypatch):
     assert result.exit_code == 0
     data = json.loads(result.output)
     assert "prod" in data
-    assert "dev" in data
+    assert "local" in data
 
 
 def test_config_show_masks_agent_key(runner, cli_app, tmp_path, monkeypatch):

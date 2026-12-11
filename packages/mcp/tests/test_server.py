@@ -13,12 +13,12 @@ from cited_core.tools import bundled_manifest, tool_names
 from cited_mcp.server import CitedSession, build_session, call, tool_list
 
 _PKG = Path(__file__).resolve().parent.parent
-API = "https://dev.youcited.com"
+API = "http://localhost:8000"
 
 
 def _session(store) -> CitedSession:
     return CitedSession(
-        client=CitedClient(API), env="dev", api_url=API, manifest=bundled_manifest(), store=store
+        client=CitedClient(API), env="local", api_url=API, manifest=bundled_manifest(), store=store
     )
 
 
@@ -37,23 +37,23 @@ def test_docs_name_the_live_tool_count(store):
 
 @respx.mock
 def test_build_session_falls_back_to_the_bundled_manifest(store, monkeypatch):
-    monkeypatch.setenv("CITED_ENV", "dev")
+    monkeypatch.setenv("CITED_ENV", "local")
     monkeypatch.delenv("CITED_TOKEN", raising=False)
     monkeypatch.delenv("CITED_AGENT_API_KEY", raising=False)
     respx.get(f"{API}/agent/tools").mock(return_value=httpx.Response(503))
     session = build_session()
     try:
         assert tool_names(session.manifest) == tool_names()
-        assert session.env == "dev"
+        assert session.env == "local"
     finally:
         session.client.close()
 
 
 def test_login_with_force_drops_the_old_session(store):
     session = _session(store)
-    store.save_token("dev", "old")
+    store.save_token("local", "old")
     session.client.set_token("old")
     result = call(session, "login", {"force": True}).structured_content
     assert result["action_required"] is True
-    assert store.get_token("dev") is None
+    assert store.get_token("local") is None
     assert session.client.token is None

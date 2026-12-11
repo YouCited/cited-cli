@@ -105,7 +105,7 @@ Use `clean({...})` to drop options the user didn't give, so the tool's defaults 
 **Authentication:** Top-level `cited login` is the primary entry point (also `cited auth login`). Both delegate to `do_login()` / `do_logout()` in `commands/auth.py`.
 
 - **Browser login (default):** opens the youcited login page; a temporary localhost server (`auth/oauth_server.py`) receives the token. The success page includes a token-copy section for the paste fallback.
-- **OAuth provider shortcut:** `cited login --provider google`. The CLI also accepts `microsoft` and `github`, but prod has only Google sign-in configured.
+- **OAuth provider shortcut:** `cited login --provider google` (the only provider prod has).
 - **Password login:** `cited login --email user@example.com` prompts for password (or `--password` for CI).
 - **Password registration:** `cited register --email ... --name ... --password ...` calls `POST /auth/cli-register` (sends a verification email, no token), then prompts for the verification URL, parses `?token=` and calls `POST /auth/cli-verify-email`, which returns `{"token", "user"}`. Tests supply the URL via `input=` on `runner.invoke`.
 - **Paste fallback:** if the localhost callback times out (firewall, WSL, SSH), the CLI prompts for the token shown on the success page.
@@ -156,14 +156,13 @@ Each step is idempotent. Run `release.yml` by hand (workflow_dispatch) to finish
 
 The hosted MCP server ships with the backend (merges to `main` in YouCited/cited deploy prod); there is no separate MCP deploy.
 
-**Homebrew tap repo:** `~/repos/homebrew-cited` (`YouCited/homebrew-cited` on GitHub). Contains a single formula `Formula/cited.rb` that installs cited-cli into a Python virtualenv with pinned dependency hashes. The formula uses `Language::Python::Virtualenv` and depends on `python@3.12` only: keep Rust-built packages such as `pydantic` out of cited-core and cited-cli, because the formula then needs `rust` (and its ~2GB llvm) as a build dependency. Homebrew 7 only loads formulae from trusted taps, so docs must say `brew install youcited/cited/cited` (never the old tap-then-install pair), and existing users run `brew trust --formula youcited/cited/cited` before `brew upgrade cited`. Never tell users to trust the whole tap.
+**Homebrew tap repo:** `~/repos/homebrew-cited` (`YouCited/homebrew-cited` on GitHub). Contains a single formula `Formula/cited.rb` that installs cited-cli into a Python virtualenv with pinned dependency hashes. The formula uses `Language::Python::Virtualenv` and depends on `python@3.12` only: keep Rust-built packages such as `pydantic` out of cited-core and cited-cli, because the formula then needs `rust` (and its ~2GB llvm) as a build dependency. `typer` is pinned below 0.29 for this reason (0.29 added `pydantic`); lift the pin only if a newer typer drops it or the formula installs wheels. Homebrew 7 only loads formulae from trusted taps, so docs must say `brew install youcited/cited/cited` (never the old tap-then-install pair), and existing users run `brew trust --formula youcited/cited/cited` before `brew upgrade cited`. Never tell users to trust the whole tap.
 
 ## API Environments
 
 | Name | URL | Default |
 |------|-----|---------|
 | prod | `https://api.youcited.com` | yes |
-| dev  | `https://dev.youcited.com` (shut down in 2026-10; still in `ENVIRONMENTS`) | |
 | local | `http://localhost:8000` | |
 
 ## Credits Billing
