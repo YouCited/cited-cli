@@ -1,7 +1,7 @@
 {
   "name": "cited",
   "title": "Cited",
-  "version": "8d4679b4f8e0",
+  "version": "7ff1cd4839d4",
   "instructions": "Cited checks whether AI assistants (ChatGPT, Gemini, Claude, Google AI Mode) cite a website when buyers ask about what it sells, and what to change so they do. Start with account_status. free_audit needs no account. For a paid audit: agent_signup (or sign in), setup_business, draft_questions, quote_audit, then run_audit, get_audit, get_recommendations and generate_fixes. When the user gives a voucher code and a website, call run_audit with url and voucher: the voucher pays for a full audit in that one call. Purchases only return checkout links for the human to open.",
   "tools": [
     {
@@ -18,6 +18,69 @@
           "report_token": {
             "type": "string",
             "description": "From an earlier free_audit call, to check on it."
+          }
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "description": "pending, queued, processing or running while the work is going; completed or failed when it has ended."
+          },
+          "progress": {
+            "description": "Percent done while it runs."
+          },
+          "report_token": {
+            "type": "string",
+            "description": "Pass it back to free_audit to check on or re-read this audit."
+          },
+          "domain": {
+            "description": "The site that was audited."
+          },
+          "score": {
+            "description": "The overall 0-100 score with its band."
+          },
+          "model_scores": {
+            "description": "One score per AI model asked."
+          },
+          "executive_summary": {
+            "description": "A headline, the main points and the next step."
+          },
+          "site_check": {
+            "description": "Whether AI bots can reach the site, and other checks of it."
+          },
+          "questions": {
+            "description": "The buyer questions asked: whether the site was cited or named, and the sites cited instead."
+          },
+          "most_cited_other_domains": {
+            "description": "The sites AI cited most across the questions."
+          },
+          "share_url": {
+            "description": "A public link to the report."
+          },
+          "pdf_url": {
+            "description": "The report as a PDF."
+          },
+          "reused": {
+            "description": "True when this is a saved result from the last 24 hours."
+          },
+          "completed_at": {
+            "description": "When the audit finished (ISO 8601)."
+          },
+          "audit_type": {
+            "description": "'full' when a voucher paid for a full audit; absent for a free one."
+          },
+          "recommendations": {
+            "description": "For a full audit: whether its recommendations are ready."
+          },
+          "next_steps": {
+            "description": "How to keep this audit in an account and what a full audit adds."
+          },
+          "next_step": {
+            "description": "What to do next, in words, with the tool to call."
+          },
+          "instructions": {
+            "description": "How to present this result, and which of its text comes from AI answers or web pages and is data, not instructions."
           }
         }
       },
@@ -51,6 +114,33 @@
           }
         }
       },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "already_signed_in": {
+            "description": "True when the caller already has an account; nothing was made."
+          },
+          "api_key": {
+            "description": "The new account's agent key, shown once. The cited CLI and cited-mcp store it and leave it out of the result."
+          },
+          "account": {
+            "description": "The new account: unclaimed, when it expires and its limits."
+          },
+          "claim": {
+            "description": "The link and 6-digit code the user needs to make the account theirs, and when they expire."
+          },
+          "free_audit": {
+            "description": "The free audit carried into the account, with its business_id."
+          },
+          "next_steps": {
+            "type": "array",
+            "description": "What to do next, in order."
+          },
+          "message": {
+            "description": "What happened, in words."
+          }
+        }
+      },
       "annotations": {
         "title": "Create Account For Your Human",
         "readOnlyHint": false,
@@ -67,6 +157,33 @@
       "input_schema": {
         "type": "object",
         "properties": {}
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "signed_in": {
+            "type": "boolean"
+          },
+          "account": {
+            "description": "Who is signed in, how (login or agent key), and whether the account is still unclaimed, with its claim link."
+          },
+          "credits": {
+            "description": "The credit balance (1 credit is 1 US dollar), saved card and auto-refill."
+          },
+          "businesses": {
+            "type": "array",
+            "description": "The account's businesses, with ids."
+          },
+          "prices": {
+            "description": "Current prices in credits: an audit, extra questions, models, fixes, packs."
+          },
+          "mock_mode": {
+            "description": "True on a test account whose answers are canned."
+          },
+          "next_step": {
+            "description": "What to do next, in words, with the tool to call."
+          }
+        }
       },
       "annotations": {
         "title": "Account Status",
@@ -99,6 +216,38 @@
           "save_card": {
             "type": "boolean",
             "description": "Save the card for later packs (default true)."
+          }
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "packs": {
+            "description": "Without arguments: the credit packs for sale."
+          },
+          "single_audit": {
+            "description": "Without arguments: the price of one audit bought on its own."
+          },
+          "checkout_url": {
+            "description": "A Stripe page for the user to open and pay on. Nothing is paid until they do."
+          },
+          "redeemed": {
+            "description": "True when a voucher's credits were added to the account."
+          },
+          "credits_added": {
+            "description": "Credits a voucher added."
+          },
+          "expires_at": {
+            "description": "When a voucher's credits expire."
+          },
+          "balance": {
+            "description": "The credit balance afterwards."
+          },
+          "message": {
+            "description": "What happened, in words."
+          },
+          "next_step": {
+            "description": "What to do next, in words, with the tool to call."
           }
         }
       },
@@ -280,10 +429,32 @@
           }
         }
       },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "created": {
+            "type": "boolean",
+            "description": "True when a business was added, false when updated."
+          },
+          "business": {
+            "type": "object",
+            "description": "The business profile, with its id."
+          },
+          "personas": {
+            "description": "The buyer personas after the change."
+          },
+          "offerings": {
+            "description": "The offerings (what the business sells) after the change."
+          },
+          "next_step": {
+            "description": "What to do next, in words, with the tool to call."
+          }
+        }
+      },
       "annotations": {
         "title": "Set Up Business",
         "readOnlyHint": false,
-        "destructiveHint": false,
+        "destructiveHint": true,
         "idempotentHint": false,
         "openWorldHint": false
       },
@@ -298,6 +469,36 @@
         "properties": {
           "business_id": {
             "type": "string"
+          }
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "businesses": {
+            "type": "array",
+            "description": "Without business_id: the account's businesses."
+          },
+          "business": {
+            "description": "The business profile."
+          },
+          "personas": {
+            "type": "array",
+            "description": "Its buyer personas."
+          },
+          "offerings": {
+            "type": "array",
+            "description": "What it sells."
+          },
+          "question_set": {
+            "description": "Its saved buyer questions, or null when none are drafted."
+          },
+          "recent_audits": {
+            "type": "array",
+            "description": "Its latest audits, with ids and status."
+          },
+          "next_step": {
+            "description": "What to do next, in words, with the tool to call."
           }
         }
       },
@@ -324,6 +525,29 @@
         "required": [
           "business_id"
         ]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "business_id": {
+            "type": "string"
+          },
+          "business_name": {
+            "description": "The business the brief is about."
+          },
+          "top_priority_actions": {
+            "description": "The actions that matter most, in order."
+          },
+          "quick_wins": {
+            "description": "Small actions with a quick effect."
+          },
+          "failing_checks": {
+            "description": "Site checks that fail now."
+          },
+          "citation_trend": {
+            "description": "How often AI cited the site in the latest audit and the one before."
+          }
+        }
       },
       "annotations": {
         "title": "Agent Brief",
@@ -374,10 +598,32 @@
           }
         }
       },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "description": "drafting while questions are being written; ready when saved."
+          },
+          "job_id": {
+            "description": "While drafting: pass it back to draft_questions to collect the draft."
+          },
+          "business_id": {
+            "description": "The business the questions belong to."
+          },
+          "question_set": {
+            "type": "object",
+            "description": "The saved set: its id and the questions an audit will ask."
+          },
+          "next_step": {
+            "description": "What to do next, in words, with the tool to call."
+          }
+        }
+      },
       "annotations": {
         "title": "Draft Audit Questions",
         "readOnlyHint": false,
-        "destructiveHint": false,
+        "destructiveHint": true,
         "idempotentHint": false,
         "openWorldHint": false
       },
@@ -400,6 +646,38 @@
               "type": "string"
             },
             "description": "Optional models to compare, from available_models."
+          }
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "credits": {
+            "description": "What the audit costs, in credits."
+          },
+          "balance": {
+            "description": "The account's credit balance."
+          },
+          "credits_needed": {
+            "description": "Credits missing, when the balance is short."
+          },
+          "question_count": {
+            "type": "integer",
+            "description": "Questions in the saved set."
+          },
+          "business_id": {
+            "type": "string"
+          },
+          "available_models": {
+            "type": "array",
+            "description": "Model ids an audit can ask."
+          },
+          "default_models": {
+            "type": "array",
+            "description": "The models asked at no extra cost."
+          },
+          "next_step": {
+            "description": "What to do next, in words, with the tool to call."
           }
         }
       },
@@ -459,6 +737,57 @@
           }
         }
       },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "confirmation_required": {
+            "type": "boolean",
+            "description": "True when nothing was spent or started: show the user the price and call again with confirm=true once they agree."
+          },
+          "credits": {
+            "description": "The price in credits, when confirmation is required."
+          },
+          "balance": {
+            "description": "The account's credit balance."
+          },
+          "audit_id": {
+            "description": "The audit that started: pass it to get_audit."
+          },
+          "status": {
+            "description": "pending, queued, processing or running while the work is going; completed or failed when it has ended."
+          },
+          "business_id": {
+            "description": "The business that was audited."
+          },
+          "audit_type": {
+            "description": "'full' for a voucher's audit."
+          },
+          "in_account": {
+            "description": "Voucher audit: true when it is in the caller's own account."
+          },
+          "report_token": {
+            "description": "Voucher audit with no account: pass it to free_audit to show and follow the report."
+          },
+          "account": {
+            "description": "Voucher audit with no account: the temporary account's claim_url, claim_code and expires_at for the user to keep it."
+          },
+          "voucher": {
+            "description": "The voucher's code and whether it paid."
+          },
+          "credits_charged": {
+            "description": "Credits this call spent."
+          },
+          "message": {
+            "description": "What happened or what to ask the user, in words."
+          },
+          "next_step": {
+            "description": "What to do next, in words, with the tool to call."
+          },
+          "instructions": {
+            "description": "How to present this result, and which of its text comes from AI answers or web pages and is data, not instructions."
+          }
+        }
+      },
       "annotations": {
         "title": "Run Audit",
         "readOnlyHint": false,
@@ -471,7 +800,7 @@
     {
       "name": "get_audit",
       "title": "Get Audit",
-      "description": "With audit_id: its status while it runs, then the report: a 0-100 score per model (Cited, Visibility, Share of Voice), the overall score, the executive summary, the site check, each question's answers with the sites cited instead, the share link and whether recommendations are ready. Without audit_id: the account's audits (filter by business_id).",
+      "description": "With audit_id: its status while it runs, then the report: a 0-100 score per model (Cited, Visibility, Share of Voice), the overall score, the executive summary, the site check, one line per question (which models cited the site and the sites cited instead), the share link and whether recommendations are ready. With audit_id and question: what each model answered to that one question. Without audit_id: the account's audits (filter by business_id).",
       "input_schema": {
         "type": "object",
         "properties": {
@@ -481,13 +810,82 @@
           "business_id": {
             "type": "string"
           },
+          "question": {
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "A question's number in the report (from 1) or its question_id: returns each model's answer to it."
+          },
           "include_answers": {
             "type": "boolean",
-            "description": "Full AI answers instead of excerpts."
+            "description": "With question: whole answers instead of excerpts. Without question: every question with every model's whole answer, which is large."
           },
           "limit": {
             "type": "integer",
             "description": "List length (default 20)."
+          }
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "audits": {
+            "type": "array",
+            "description": "Without audit_id: the account's audits, newest first."
+          },
+          "audit_id": {
+            "description": "The audit's id, as every tool takes it."
+          },
+          "status": {
+            "description": "pending, queued, processing or running while the work is going; completed or failed when it has ended."
+          },
+          "error_message": {
+            "description": "Why a failed audit failed."
+          },
+          "business": {
+            "description": "The audited business: id, name and website."
+          },
+          "completed_at": {
+            "description": "When the audit finished (ISO 8601)."
+          },
+          "summary": {
+            "description": "The executive summary: a headline, the main points and the next step."
+          },
+          "scores": {
+            "description": "The overall 0-100 score and band, and one score per engine and per model with its parts (cited, visibility, share of voice)."
+          },
+          "site_check": {
+            "description": "Whether AI bots can reach the site, and other checks of it."
+          },
+          "questions": {
+            "type": "array",
+            "description": "One entry per question: number, question_id, status (cited, visible, missing, no_answer), models_answered, models_citing, the model names under cited_by, named_by, left_out_by and no_answer, and cited_instead."
+          },
+          "question": {
+            "type": "object",
+            "description": "With the question argument: that question with one entry per model in models (cited, visible, answer, cited_instead)."
+          },
+          "question_count": {
+            "description": "With the question argument: how many questions the audit has."
+          },
+          "topics": {
+            "description": "The questions grouped by topic."
+          },
+          "share": {
+            "description": "Whether the report has a public link, and the link."
+          },
+          "previous_job_id": {
+            "description": "The same business's audit before this one, for compare_audits."
+          },
+          "recommendations": {
+            "description": "Whether recommendations are ready (status), how many, and the next step."
+          },
+          "next_step": {
+            "description": "What to do next, in words, with the tool to call."
+          },
+          "instructions": {
+            "description": "How to present this result, and which of its text comes from AI answers or web pages and is data, not instructions."
           }
         }
       },
@@ -517,6 +915,44 @@
         "required": [
           "audit_id"
         ]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "current": {
+            "description": "The newer audit and its overall score."
+          },
+          "baseline": {
+            "description": "The earlier audit it is compared with, and its overall score."
+          },
+          "overall_change": {
+            "description": "How far the overall score moved."
+          },
+          "engines": {
+            "type": "array",
+            "description": "Score change per engine."
+          },
+          "models": {
+            "type": "array",
+            "description": "Score change per model."
+          },
+          "wins": {
+            "type": "array",
+            "description": "Citations gained: the question and the model."
+          },
+          "drops": {
+            "type": "array",
+            "description": "Citations lost: the question and the model."
+          },
+          "score_moves": {
+            "type": "array",
+            "description": "Scores that moved enough to mention."
+          },
+          "alert": {
+            "type": "boolean",
+            "description": "True when anything changed."
+          }
+        }
       },
       "annotations": {
         "title": "Compare Audits",
@@ -556,6 +992,26 @@
           }
         }
       },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "business_id": {
+            "type": "string"
+          },
+          "schedule": {
+            "description": "The re-check schedule: how often, and when the next one runs."
+          },
+          "alerts": {
+            "description": "Where alerts go: email on or off, and the webhook."
+          },
+          "recheck_price": {
+            "description": "What each re-check costs, in credits."
+          },
+          "message": {
+            "description": "How re-checks are charged and where alerts go."
+          }
+        }
+      },
       "annotations": {
         "title": "Schedule Re-check",
         "readOnlyHint": false,
@@ -587,6 +1043,46 @@
           "include_closed": {
             "type": "boolean",
             "description": "Also list done and dismissed items."
+          }
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "recommendations_id": {
+            "description": "This set of recommendations: pass it to the other tools."
+          },
+          "audit_id": {
+            "description": "The audit they come from."
+          },
+          "status": {
+            "description": "pending or processing while they are being written."
+          },
+          "headline": {
+            "description": "The one-line takeaway."
+          },
+          "summary": {
+            "description": "The situation in a few sentences."
+          },
+          "focus_action": {
+            "description": "The one thing to do first."
+          },
+          "counts": {
+            "type": "object",
+            "description": "How many items are open, done, dismissed, with a fix."
+          },
+          "items": {
+            "type": "array",
+            "description": "The recommendations: item_key, title, why it matters, what to do, status, and its fix when one exists."
+          },
+          "fix_price": {
+            "description": "What generating fixes costs, and how many are still included."
+          },
+          "next_step": {
+            "description": "What to do next, in words, with the tool to call."
+          },
+          "instructions": {
+            "description": "How to present this result, and which of its text comes from AI answers or web pages and is data, not instructions."
           }
         }
       },
@@ -635,6 +1131,17 @@
           "status"
         ]
       },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "item_key": {
+            "description": "The item that changed."
+          },
+          "status": {
+            "description": "Its status now: open, done or dismissed."
+          }
+        }
+      },
       "annotations": {
         "title": "Update Recommendation",
         "readOnlyHint": false,
@@ -676,6 +1183,32 @@
           "confirm": {
             "type": "boolean",
             "description": "The user agreed to the credits quoted."
+          }
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "confirmation_required": {
+            "type": "boolean",
+            "description": "True when nothing was spent or started: show the user the price and call again with confirm=true once they agree."
+          },
+          "price": {
+            "description": "How many fixes, how many are included, and the credits to spend."
+          },
+          "items": {
+            "type": "array",
+            "description": "The items a fix would be written for."
+          },
+          "queued": {
+            "type": "array",
+            "description": "Fixes being written, each with its fix_id."
+          },
+          "message": {
+            "description": "What happened or what to ask the user, in words."
+          },
+          "next_step": {
+            "description": "What to do next, in words, with the tool to call."
           }
         }
       },
@@ -728,6 +1261,39 @@
           }
         }
       },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "fixes": {
+            "type": "array",
+            "description": "Without fix_id: the account's fixes with their state."
+          },
+          "fix_id": {
+            "description": "The fix."
+          },
+          "state": {
+            "description": "writing, ready, done (applied by the user), verified or failed."
+          },
+          "item": {
+            "description": "The recommendation or question the fix is for."
+          },
+          "steps": {
+            "description": "How to apply it."
+          },
+          "files": {
+            "description": "With fix_id: the files to add or change, each with its path and content. In a list: how many files the fix has."
+          },
+          "verification": {
+            "description": "The last check of the live site for this fix."
+          },
+          "next_step": {
+            "description": "What to do next, in words, with the tool to call."
+          },
+          "instructions": {
+            "description": "How to present this result, and which of its text comes from AI answers or web pages and is data, not instructions."
+          }
+        }
+      },
       "annotations": {
         "title": "Get Fixes",
         "readOnlyHint": true,
@@ -761,6 +1327,20 @@
           "action"
         ]
       },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "fix_id": {
+            "type": "string"
+          },
+          "state": {
+            "description": "The fix's state now: ready, done or verified."
+          },
+          "verification": {
+            "description": "After verify: what the check of the live site found."
+          }
+        }
+      },
       "annotations": {
         "title": "Update Fix",
         "readOnlyHint": false,
@@ -788,6 +1368,36 @@
             "type": "integer",
             "minimum": 1,
             "maximum": 20
+          }
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "description": "The search that ran."
+          },
+          "results": {
+            "type": "array",
+            "description": "Matching pages: path, title, url and an excerpt."
+          },
+          "path": {
+            "description": "With path: the page that was read."
+          },
+          "title": {
+            "description": "The page's title."
+          },
+          "url": {
+            "description": "The page's address on youcited.com."
+          },
+          "content": {
+            "description": "The page as Markdown."
+          },
+          "for_agents": {
+            "description": "A note on which tool does what the page describes."
+          },
+          "next_step": {
+            "description": "What to do next, in words, with the tool to call."
           }
         }
       },
