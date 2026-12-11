@@ -5,7 +5,7 @@
 when the API can't be reached. Run this after the API's tools change:
 
     python scripts/sync_tools_manifest.py              # api.youcited.com
-    python scripts/sync_tools_manifest.py --env dev
+    python scripts/sync_tools_manifest.py --env local
     python scripts/sync_tools_manifest.py --url http://localhost:8000
 """
 
