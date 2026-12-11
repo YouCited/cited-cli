@@ -5,7 +5,7 @@ Command-line interface for the [Cited](https://youcited.com) GEO (Generative Eng
 ## For AI agents
 
 - **Free audit, no login:** call the `free_audit` MCP tool (or run `cited audit free example.com`) to see how AI answers 5 buyer questions about a site, and who it cites instead.
-- **MCP server:** `https://mcp.youcited.com/mcp` (streamable HTTP, OAuth login on first use), listed in the [MCP Registry](https://registry.modelcontextprotocol.io) as `com.youcited/cited`. In Claude and ChatGPT, audit results show as an interactive report card, and clients with form elicitation ask the person to approve each spend. Also on PyPI as [`cited-mcp`](https://pypi.org/project/cited-mcp/) for local stdio.
+- **MCP server:** `https://mcp.youcited.com/mcp` (streamable HTTP, OAuth login on first use), listed in the [MCP Registry](https://registry.modelcontextprotocol.io) as `com.youcited/cited`. No account yet? `https://mcp.youcited.com/mcp/try` runs the free audit, docs and a voucher's audit with no sign-in, and asks for sign-in only when a tool needs an account. In Claude and ChatGPT, audit results show as an interactive report card. Spending tools return the price first and spend only with `confirm=true`. Also on PyPI as [`cited-mcp`](https://pypi.org/project/cited-mcp/) for local stdio.
 - **One-command setup:** `cited agent setup` connects Claude Code, Cursor and Codex (and prints the Claude Desktop connector steps). Add `--dry-run` to preview.
 - **No account yet:** `cited agent signup` (or the `agent_signup` tool) creates an account and API key without a login; give your human the claim link and code.
 - **Docs:** the `search_docs` tool, or `cited docs search "<question>"`, searches the public [Cited docs](https://youcited.com/docs) without a login.
