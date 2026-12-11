@@ -19,7 +19,7 @@ uvx cited-mcp
 
 ## Usage
 
-The hosted server is at **`https://mcp.youcited.com/mcp`** (streamable HTTP; your browser opens to log in on first use). It adds what this local server can't: an interactive report card for audit results in Claude and ChatGPT (MCP Apps), a form for the person to approve each spend (elicitation), and four workflow skills as `skill://cited/<name>/SKILL.md` resources. Both are listed in the MCP Registry as `com.youcited/cited`. The `free_audit`, `account_status`, `agent_signup` and `search_docs` tools work without logging in.
+The hosted server is at **`https://mcp.youcited.com/mcp`** (streamable HTTP; your browser opens to log in on first use). It adds what this local server can't: an interactive report card for audit results in Claude and ChatGPT (MCP Apps) and four workflow skills as `skill://cited/<name>/SKILL.md` resources. To try it with no account, use `https://mcp.youcited.com/mcp/try`: the public tools run without sign-in, and the client asks the person to sign in only when a tool needs an account. Both are listed in the MCP Registry as `com.youcited/cited`. The `free_audit`, `account_status`, `agent_signup` and `search_docs` tools work without logging in, and so does `run_audit` with `url` and `voucher`.
 
 **Quick setup:** with the [cited-cli](https://pypi.org/project/cited-cli/) installed, `cited agent setup` configures Claude Code, Cursor and Codex for you and prints the Claude Desktop connector steps (`--dry-run` to preview). It merges into existing config and backs up files before changing them.
 
