@@ -66,7 +66,7 @@ cited mcp serve              # Via CLI (requires cited-cli[mcp])
 
 **`cited-core`** (`packages/core/src/cited_core/`) — Zero CLI/MCP dependencies:
 - `tools.py` — `fetch_manifest()` (API, falling back to the bundled `tools.json`), `call_tool()` (`POST /agent/tools/{name}` → `(result, status)`, never raises for API errors), `run_tool()` (also saves the key `agent_signup` returns via `keep_agent_key` and strips it from the result)
-- `tools.json` — snapshot of `GET /agent/tools`; refreshed by `scripts/sync_tools_manifest.py`
+- `tools.json` — snapshot of `GET /agent/tools`; refreshed by `scripts/sync_tools_manifest.py` (the "Refresh tool list" workflow, `sync-tools.yml`, runs it every three hours and commits the result to main when the tests pass)
 - `api/client.py` — `CitedClient` (httpx sync); records the `X-Cited-Notice` header as `last_notice`
 - `api/endpoints.py` — API endpoint path constants (auth, config)
 - `auth/store.py` — `TokenStore` (keyring + file fallback); also stores per-env agent keys (`agent_key:<env>`)
@@ -119,7 +119,7 @@ Use `clean({...})` to drop options the user didn't give, so the tool's defaults 
 **Every tool must have a CLI command, and every CLI command must run a tool** (or be listed as CLI-only). `tests/test_feature_parity.py` enforces this against the bundled manifest.
 
 When the backend adds a tool:
-1. Run `python scripts/sync_tools_manifest.py` to refresh `tools.json`
+1. Run `python scripts/sync_tools_manifest.py` to refresh `tools.json` (a wording or schema change needs nothing else: the "Refresh tool list" workflow picks it up; a tool added or removed fails that workflow's tests and opens an issue, because the steps below are needed)
 2. Add the CLI command in `src/cited_cli/commands/` and its entry in `COMMAND_FOR_TOOL` (`utils/tools.py`)
 3. Map it in `CLI_TO_TOOL` in `tests/test_feature_parity.py` (commands with no tool go in `CLI_ONLY` with a reason)
 4. Update the tool tables in `README.md` and `packages/mcp/README.md`, and the plugin skills in `cited-plugins/` if the workflow changed

@@ -425,7 +425,7 @@ ruff check src/ packages/
 mypy packages/core/src packages/mcp/src src/cited_cli/ --ignore-missing-imports
 ```
 
-`packages/core/src/cited_core/tools.json` is a snapshot of the API's tool list, used when the API can't be reached. Refresh it after the API's tools change:
+`packages/core/src/cited_core/tools.json` is a snapshot of the API's tool list, used when the API can't be reached. The "Refresh tool list" workflow keeps it current every three hours. To refresh it by hand:
 
 ```bash
 python scripts/sync_tools_manifest.py            # from api.youcited.com
