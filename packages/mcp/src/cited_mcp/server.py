@@ -127,6 +127,7 @@ def tool_list(session: CitedSession) -> list[types.Tool]:
             title=t.get("title"),
             description=t.get("description"),
             input_schema=t.get("input_schema") or {"type": "object", "properties": {}},
+            output_schema=t.get("output_schema"),
             annotations=types.ToolAnnotations(**t["annotations"])
             if t.get("annotations")
             else None,
@@ -137,7 +138,13 @@ def tool_list(session: CitedSession) -> list[types.Tool]:
 
 def _result(data: dict[str, Any], is_error: bool) -> types.CallToolResult:
     return types.CallToolResult(
-        content=[types.TextContent(type="text", text=json.dumps(data, indent=2, default=str))],
+        # Compact: the same object goes out as structured content too
+        content=[
+            types.TextContent(
+                type="text",
+                text=json.dumps(data, separators=(",", ":"), ensure_ascii=False, default=str),
+            )
+        ],
         structured_content=data,
         is_error=is_error,
     )

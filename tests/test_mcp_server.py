@@ -133,3 +133,22 @@ async def test_server_answers_over_mcp(session, anyio_backend, mode):
             assert [t.name for t in listed.tools] == EXPECTED_TOOLS
             result = await client.call_tool("search_docs", {"query": "x"})
             assert result.structured_content == {"results": []}
+
+
+def test_tool_list_passes_output_schemas_through(session):
+    from cited_mcp.server import _result, tool_list
+
+    schema = {"type": "object", "properties": {"results": {"type": "array"}}}
+    session.manifest = {
+        "tools": [
+            {"name": "search_docs", "input_schema": {"type": "object"}, "output_schema": schema},
+            {"name": "get_audit", "input_schema": {"type": "object"}},
+        ]
+    }
+    tools = {t.name: t for t in tool_list(session)}
+    assert tools["search_docs"].output_schema == schema
+    assert tools["get_audit"].output_schema is None
+    assert tools["login"].output_schema is None
+
+    text = _result({"results": [], "note": "café"}, False).content[0].text
+    assert text == '{"results":[],"note":"café"}'
