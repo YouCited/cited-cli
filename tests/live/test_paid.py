@@ -52,15 +52,22 @@ def test_paid_audit_reports_real_answers_and_recommendations(runner, cli_app, sm
     report = wait_for(finished, AUDIT_TIMEOUT_S)
     assert report.get("status") == "completed", report
 
-    answers = [
-        model.get("answer")
-        for question in report.get("questions") or []
-        for model in question.get("models") or []
-    ]
-    assert answers, "the report has no answers"
-    answered = [a for a in answers if isinstance(a, str) and a.strip()]
+    # Each question lists the models by outcome; no_answer is the ones that failed
+    questions = report.get("questions") or []
+    answered = sum(
+        len(question.get(outcome) or [])
+        for question in questions
+        for outcome in ("cited_by", "named_by", "left_out_by")
+    )
+    asked = answered + sum(len(question.get("no_answer") or []) for question in questions)
+    assert asked, "the report has no answers"
     # Every engine can have a bad day; most of them can't
-    assert len(answered) >= len(answers) / 2, f"{len(answered)} of {len(answers)} answered"
+    assert answered >= asked / 2, f"{answered} of {asked} answered"
+
+    # One question's answers are real text
+    detail = cited(runner, cli_app, "audit", "get", audit_id, "--question", "1")
+    texts = [model.get("answer") for model in (detail.get("question") or {}).get("models") or []]
+    assert any(isinstance(text, str) and text.strip() for text in texts), detail
 
     def recommendations() -> dict | None:
         # Not found until the audit's follow-up queues them

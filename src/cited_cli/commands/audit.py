@@ -377,6 +377,9 @@ def _get(data: dict[str, Any], console: Console) -> None:
             console,
         )
         return
+    if isinstance(data.get("question"), dict):
+        _one_question(data["question"], console)
+        return
     if data.get("status") != "completed" and "summary" not in data:
         render(data, console)
         return
@@ -384,10 +387,37 @@ def _get(data: dict[str, Any], console: Console) -> None:
         console.print(data["summary"], markup=False)
     elif isinstance(data.get("summary"), dict):
         render_kv("Summary", data["summary"], console)
+    questions = [q for q in data.get("questions") or [] if isinstance(q, dict)]
+    if questions:
+        render_table(
+            "Questions",
+            ["#", "question", "status", "cited by"],
+            [[q.get("number", n), q.get("question"), q.get("status"),
+              f"{q.get('models_citing', 0)} of {q.get('models_answered', 0)}"]
+             for n, q in enumerate(questions, start=1)],
+            console,
+        )
+        console.print("One question's answers: cited audit get <audit_id> --question <#>")
     console.print("Full report: cited --json audit get <audit_id>")
     recs = data.get("recommendations") or {}
     if recs.get("next_step"):
         console.print(f"→ {as_commands(recs['next_step'])}", markup=False)
+
+
+def _one_question(question: dict[str, Any], console: Console) -> None:
+    console.print(f"{question.get('number', '')}. {question.get('question', '')}", markup=False)
+    for model in question.get("models") or []:
+        if model.get("cited") is None:
+            outcome = "no answer"
+        elif model.get("cited"):
+            outcome = "cited"
+        else:
+            outcome = "named" if model.get("visible") else "left out"
+        console.print(f"\n{model.get('name') or model.get('id')}: {outcome}", markup=False)
+        if model.get("answer"):
+            console.print(str(model["answer"]), markup=False)
+        if model.get("cited_instead"):
+            console.print("Cited instead: " + ", ".join(model["cited_instead"]), markup=False)
 
 
 @audit_app.command("get")
@@ -395,14 +425,18 @@ def get(
     ctx: typer.Context,
     audit_id: Annotated[str | None, typer.Argument(help="Omit to list audits")] = None,
     business: BusinessOpt = None,
+    question: Annotated[
+        str | None,
+        typer.Option("--question", "-q", help="One question's answers: its number or id"),
+    ] = None,
     answers: Annotated[bool, typer.Option("--answers", help="Full AI answers")] = False,
     wait: Annotated[bool, typer.Option("--wait", help="Wait until it finishes")] = False,
     limit: Annotated[int | None, typer.Option("--limit")] = None,
 ) -> None:
     """List audits, or one audit's status and report."""
     args = clean(
-        {"audit_id": audit_id, "business_id": business, "include_answers": answers,
-         "limit": limit}
+        {"audit_id": audit_id, "business_id": business, "question": question,
+         "include_answers": answers, "limit": limit}
     )
     if wait and audit_id:
         result, out = poll(
