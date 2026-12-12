@@ -218,7 +218,7 @@ The tools are defined once, in the Cited API. The hosted server at `mcp.youcited
 | `agent_signup` | `cited agent signup` | Account and API key for an AI agent (no login) |
 | `account_status` | `cited status` | Who is signed in, balance, businesses, prices, next step |
 | `search_docs` | `cited docs search` / `get` | Search or read the Cited docs (no login) |
-| `buy_credits` | `cited credits buy` | Checkout link for a pack or one audit, or redeem a voucher |
+| `buy_credits` | `cited credits buy` | Buy a pack (saved card after you confirm, else a checkout link), a link for one audit, or redeem a voucher |
 | `setup_business` | `cited business setup` | Add a business from its website, or update it |
 | `get_business` | `cited business get` | List businesses, or one business in full |
 | `get_agent_brief` | `cited business brief` | What to focus on next |
@@ -247,7 +247,7 @@ It chains the tools: `setup_business` → `draft_questions` → `quote_audit`, t
 
 ### Pricing: pay-as-you-go credits
 
-No plans or tiers: every command and tool works on every account, and work is paid with credits (1 credit = $1). `cited audit quote` shows what an audit costs, and `cited status` shows the balance and prices. `cited credits buy` prints a Stripe checkout link for a person to open; nothing is bought until the balance changes. `cited audit run` and `cited fix generate` show the price and ask before spending (`--yes` skips the question).
+No plans or tiers: every command and tool works on every account, and work is paid with credits (1 credit = $1). `cited audit quote` shows what an audit costs, and `cited status` shows the balance and prices. `cited credits buy PACK_ID` charges the card saved on the account after you confirm (`--yes` skips the question, `--link` asks for a link instead); with no saved card it prints a checkout link for a person to open, and nothing is bought until the balance changes. `cited audit run` and `cited fix generate` show the price and ask before spending (`--yes` skips the question).
 
 ---
 
@@ -340,7 +340,7 @@ cited config set|get|show|environments
 cited agent setup [--client ...] [--dry-run] [--yes]  ← Connect AI clients to Cited
 cited agent signup [--name] [--email] [--free-audit] ← Account + API key for an agent (no login)
 
-cited credits buy [PACK_ID] [--one-audit] [--voucher CODE] [--no-save-card]
+cited credits buy [PACK_ID] [--one-audit] [--voucher CODE] [--no-save-card] [--link] [--yes]
 
 cited business setup [--website URL | --id ID] [--name ...] [--persona "Name: desc"] ...
 cited business get [BUSINESS_ID]

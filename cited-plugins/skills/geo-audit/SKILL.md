@@ -23,7 +23,7 @@ Call `account_status` first. It says who is signed in, the credit balance, the b
 2. **Business**: `setup_business` with `website` (see the `business-setup` skill).
 3. **Questions**: `draft_questions`. It starts drafting and returns `job_id`; call it again with `job_id` until the set is ready. Review the questions with the user and pass `questions=[...]` to replace them with the user's edits.
 4. **Price**: `quote_audit` shows the credits, the balance and the available models.
-5. **Pay if needed**: when the balance is short, `buy_credits` returns a checkout link (`pack_id`, or `one_audit=true` before the account is claimed). The user pays in the browser. Nothing is bought until `account_status` shows the new balance.
+5. **Pay if needed**: when the balance is short, call `buy_credits` with a `pack_id`. With a card saved on the account it returns the price and card first: ask the user, then call again with `confirm=true` to charge it. Otherwise (or `one_audit=true` before the account is claimed) it returns a checkout link the user pays on in the browser, and nothing is bought until `account_status` shows the new balance.
 6. **Run**: `run_audit` without `confirm` returns the price. Ask the user, then call `run_audit` with `confirm=true`. Save `audit_id`.
 7. **Results**: call `get_audit` with `audit_id` about once a minute until `status` is `"completed"`, then summarize the report as its `instructions` say.
 

@@ -12,6 +12,6 @@ The main flow is `business-setup`, `geo-audit`, then `geo-recommend`. These tool
 - **"Keep an eye on it"**: `schedule_recheck` re-runs the audit every `every_days` days (7 to 90), each run charged when it runs. It also turns email alerts on or off and sets a webhook. `off=true` stops it.
 - **Past audits**: `get_audit` without `audit_id` lists them; `get_business` shows the recent ones for one business.
 - **How Cited works**: `search_docs` with `query` searches the help docs; pass a result's `path` to read it in full.
-- **Account and credits**: `account_status` shows the balance and prices; `buy_credits` returns a checkout link or redeems a voucher.
+- **Account and credits**: `account_status` shows the balance and prices; `buy_credits` charges a saved card after the user confirms, or returns a checkout link, or redeems a voucher.
 
 When a result has `status_code` 402, the balance is short: show `credits_needed` and offer `buy_credits`. Never claim a purchase happened until `account_status` shows it.

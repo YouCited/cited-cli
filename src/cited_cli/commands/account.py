@@ -7,8 +7,10 @@ from typing import Annotated, Any
 import typer
 from rich.console import Console
 
+from cited_cli.output.formatter import print_result
 from cited_cli.output.tables import render_kv, render_table
-from cited_cli.utils.tools import as_commands, clean, render, run
+from cited_cli.utils.interactive import can_prompt
+from cited_cli.utils.tools import as_commands, call, clean, render, run
 
 credits_app = typer.Typer(help="Buy credits or redeem a voucher.", no_args_is_help=True)
 
@@ -54,12 +56,33 @@ def buy(
     no_save_card: Annotated[
         bool, typer.Option("--no-save-card", help="Don't save the card for later packs")
     ] = False,
+    link: Annotated[
+        bool,
+        typer.Option("--link", help="A checkout link even when a card is saved"),
+    ] = False,
+    yes: Annotated[
+        bool, typer.Option("--yes", "-y", help="Charge the saved card without asking")
+    ] = False,
 ) -> None:
-    """Get a checkout link for credits or one audit, or redeem a voucher.
+    """Buy a credit pack, get a checkout link for one audit, or redeem a voucher.
 
-    A link only starts a purchase: pay in the browser, then check `cited status`.
+    With a card saved on the account, a pack is charged to it after you confirm
+    (or with --yes). Otherwise you get a link: pay in the browser, then check
+    `cited status`.
     """
     args = clean({"pack_id": pack_id, "one_audit": one_audit, "voucher_code": voucher})
     if no_save_card:
         args["save_card"] = False
-    run(ctx, "buy_credits", args, render)
+    if link:
+        args["use_saved_card"] = False
+    if not pack_id or link:
+        run(ctx, "buy_credits", args, render)
+        return
+    if yes:
+        args["confirm"] = True
+    result, out = call(ctx, "buy_credits", args)
+    if result.get("confirmation_required") and not out.json_mode and can_prompt(out):
+        out.console.print(as_commands(str(result.get("message") or "")), markup=False)
+        typer.confirm("Charge the saved card?", abort=True)
+        result, out = call(ctx, "buy_credits", {**args, "confirm": True})
+    print_result(result, out, human_formatter=render)
