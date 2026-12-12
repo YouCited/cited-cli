@@ -144,7 +144,7 @@ Start with `account_status`: it says who is signed in, the credit balance, the b
 | `agent_signup` | Create an account for your human without a login; the key is saved locally, the claim link and code are returned | no |
 | `account_status` | Who is signed in, balance, businesses, prices, next step | no |
 | `search_docs` | Search the Cited docs, or read one with `path` | no |
-| `buy_credits` | Checkout link for a credit pack or one audit, or redeem a voucher | yes |
+| `buy_credits` | Buy a credit pack (charges a saved card after the user confirms, else a checkout link), a link for one audit, or redeem a voucher | yes |
 | `setup_business` | Add a business from its website, or update it, its buyer personas and offerings | yes |
 | `get_business` | List businesses, or one business's profile, questions, schedule and recent audits | yes |
 | `get_agent_brief` | What to focus on next for a business | yes |

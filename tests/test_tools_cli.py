@@ -144,6 +144,28 @@ def test_spending_without_yes_in_json_mode_only_quotes(runner, cli_app, tool_cal
     assert calls == [("run_audit", {})]
 
 
+def test_credits_buy_quotes_the_saved_card_in_json_mode(runner, cli_app, tool_calls):
+    calls, responses = tool_calls
+    responses["buy_credits"] = (
+        200, {"confirmation_required": True, "price": {"card": "Visa ending 4242"}},
+    )
+    result = _cli(runner, cli_app, "credits", "buy", "pack_50")
+    assert result.exit_code == 0, result.output
+    assert json.loads(result.output)["confirmation_required"] is True
+    assert calls == [("buy_credits", {"pack_id": "pack_50"})]
+
+
+def test_credits_buy_yes_charges_and_link_skips_the_card(runner, cli_app, tool_calls):
+    calls, responses = tool_calls
+    responses["buy_credits"] = (200, {"bought": True, "credits_added": 55})
+    assert _cli(runner, cli_app, "credits", "buy", "pack_50", "--yes").exit_code == 0
+    assert _cli(runner, cli_app, "credits", "buy", "pack_50", "--link").exit_code == 0
+    assert calls == [
+        ("buy_credits", {"pack_id": "pack_50", "confirm": True}),
+        ("buy_credits", {"pack_id": "pack_50", "use_saved_card": False}),
+    ]
+
+
 def test_voucher_audit_needs_both_the_site_and_the_code(runner, cli_app, tool_calls):
     calls, _ = tool_calls
     assert _cli(runner, cli_app, "audit", "run", "--voucher", "CITED-AAAA").exit_code == 2
