@@ -5,7 +5,7 @@ description: Check whether AI assistants cite your business, and get the fixes t
 
 # Cited — AI Search Visibility
 
-Cited checks whether ChatGPT, Gemini, Claude and Google AI Mode cite a website when buyers ask about what it sells, explains why competitors are cited instead, and writes the fixes (schema, FAQ, page copy, llms.txt), then verifies them on the live site. 21 tools: the 19 Cited tools plus local `login` and `logout`.
+Cited checks whether ChatGPT, Gemini, Claude and Google AI Mode cite a website when buyers ask about what it sells, explains why competitors are cited instead, and writes the fixes (schema, FAQ, page copy, llms.txt), then verifies them on the live site. 22 tools: the 20 Cited tools plus local `login` and `logout`.
 
 ## Start
 

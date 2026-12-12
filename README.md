@@ -226,6 +226,7 @@ The tools are defined once, in the Cited API. The hosted server at `mcp.youcited
 | `quote_audit` | `cited audit quote` | What an audit costs, and the models |
 | `run_audit` | `cited audit run` | Run a paid audit (asks before spending), or a full audit a voucher pays for (`--site`, `--voucher`; no login needed) |
 | `get_audit` | `cited audit get` | List audits, or one audit's status and report |
+| `check_audit` | `cited audit check` | Follow an audit that has no account (a voucher's or a free one) by its report token; read-only, no login |
 | `compare_audits` | `cited audit compare` | Citations won and lost between two audits |
 | `schedule_recheck` | `cited audit schedule` | Re-run the audit every N days, with alerts |
 | `get_recommendations` | `cited recommend list` | What to change, with evidence, status and fixes |
@@ -351,7 +352,7 @@ cited audit quote [-m MODEL ...]
 cited audit run [-m MODEL ...] [--engine ...] [--country CC] [--deep] [--yes]
 cited audit run --site URL --voucher CODE [--yes]
 cited audit get [AUDIT_ID] [--question N] [--answers] [--wait] [--limit N]
-cited audit get --report-token TOKEN [--voucher CODE] [--wait]   # a voucher audit, no login
+cited audit check TOKEN [--voucher CODE] [--wait]   # a voucher or free audit, no login
 cited audit compare AUDIT_ID [--baseline ID]
 cited audit schedule [--every DAYS | --off] [--email/--no-email] [--webhook URL]
 

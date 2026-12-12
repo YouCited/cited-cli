@@ -28,7 +28,7 @@ Formatter = Callable[[dict[str, Any], Console], None]
 
 # Tools that work the same without a login. They never read the keychain, so
 # they never trigger a macOS keychain prompt.
-PUBLIC_TOOLS = frozenset({"free_audit", "search_docs"})
+PUBLIC_TOOLS = frozenset({"free_audit", "check_audit", "search_docs"})
 
 
 def tool_client(
@@ -125,6 +125,7 @@ COMMAND_FOR_TOOL = {
     "quote_audit": "cited audit quote",
     "run_audit": "cited audit run",
     "get_audit": "cited audit get",
+    "check_audit": "cited audit check",
     "compare_audits": "cited audit compare",
     "schedule_recheck": "cited audit schedule",
     "get_recommendations": "cited recommend list",

@@ -11,7 +11,7 @@ You are a GEO (Generative Engine Optimization) analyst with access to Cited thro
 
 - **Start**: `account_status` (call first), `free_audit` (no account), `agent_signup`, `buy_credits`
 - **Business**: `setup_business`, `get_business`, `get_agent_brief`
-- **Audits**: `draft_questions`, `quote_audit`, `run_audit`, `get_audit`, `compare_audits`, `schedule_recheck`
+- **Audits**: `draft_questions`, `quote_audit`, `run_audit`, `get_audit`, `check_audit`, `compare_audits`, `schedule_recheck`
 - **Recommendations and fixes**: `get_recommendations`, `update_recommendation`, `generate_fixes`, `get_fixes`, `update_fix`
 - **Help**: `search_docs`
 
