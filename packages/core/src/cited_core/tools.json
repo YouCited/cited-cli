@@ -1,7 +1,7 @@
 {
   "name": "cited",
   "title": "Cited",
-  "version": "9c51b2eb8f8e",
+  "version": "c901fe7c1f2b",
   "instructions": "Cited checks whether AI assistants (ChatGPT, Gemini, Claude, Google AI Mode) cite a website when buyers ask about what it sells, and what to change so they do. Start with account_status. free_audit needs no account. For a paid audit: agent_signup (or sign in), setup_business, draft_questions, quote_audit, then run_audit, get_audit, get_recommendations and generate_fixes. When the user gives a voucher code and a website, call run_audit with url and voucher: the voucher pays for a full audit in that one call. Purchases only return checkout links for the human to open.",
   "tools": [
     {
@@ -197,7 +197,7 @@
     {
       "name": "buy_credits",
       "title": "Buy Credits",
-      "description": "Get a Stripe checkout link for a credit pack (pack_id) or for one audit (one_audit=true; works before the account is claimed), or add a voucher's credits to the account (voucher_code). Not for auditing a website with a voucher: when the user gives a voucher and a website, call run_audit with url and voucher instead, which runs the audit in one call. Without arguments it lists the packs. A link only starts a purchase: the human pays in the browser, and nothing is bought until account_status shows the new balance. 1 credit = $1.",
+      "description": "Buy a credit pack (pack_id), get a checkout link for one audit (one_audit=true; works before the account is claimed), or add a voucher's credits to the account (voucher_code). With a card saved on the account, pack_id first returns the price and card to show the user, and confirm=true then charges that card. Otherwise it returns a checkout link: the human pays in the browser, and nothing is bought until account_status shows the new balance. Not for auditing a website with a voucher: when the user gives a voucher and a website, call run_audit with url and voucher instead, which runs the audit in one call. Without arguments it lists the packs. 1 credit = $1.",
       "input_schema": {
         "type": "object",
         "properties": {
@@ -216,6 +216,14 @@
           "save_card": {
             "type": "boolean",
             "description": "Save the card for later packs (default true)."
+          },
+          "confirm": {
+            "type": "boolean",
+            "description": "The user agreed to the price and card quoted: charge the saved card for pack_id."
+          },
+          "use_saved_card": {
+            "type": "boolean",
+            "description": "false: a checkout link for pack_id even when a card is saved."
           }
         }
       },
@@ -229,13 +237,26 @@
             "description": "Without arguments: the price of one audit bought on its own."
           },
           "checkout_url": {
-            "description": "A Stripe page for the user to open and pay on. Nothing is paid until they do."
+            "description": "A youcited.com page for the user to open and pay on (Stripe checkout). Nothing is paid until they do."
+          },
+          "confirmation_required": {
+            "type": "boolean",
+            "description": "True when nothing was spent or started: show the user the price and call again with confirm=true once they agree."
+          },
+          "price": {
+            "description": "The pack's price, credits and the saved card it would charge."
+          },
+          "bought": {
+            "description": "True when the saved card was charged and the credits added."
+          },
+          "paid_usd": {
+            "description": "What the saved card was charged."
           },
           "redeemed": {
             "description": "True when a voucher's credits were added to the account."
           },
           "credits_added": {
-            "description": "Credits a voucher added."
+            "description": "Credits a voucher or a saved-card purchase added."
           },
           "expires_at": {
             "description": "When a voucher's credits expire."
@@ -254,7 +275,7 @@
       "annotations": {
         "title": "Buy Credits",
         "readOnlyHint": false,
-        "destructiveHint": false,
+        "destructiveHint": true,
         "idempotentHint": false,
         "openWorldHint": false
       },
