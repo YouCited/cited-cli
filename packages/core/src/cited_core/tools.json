@@ -1,13 +1,13 @@
 {
   "name": "cited",
   "title": "Cited",
-  "version": "a9b4e093ae99",
+  "version": "03a497de6cea",
   "instructions": "Cited checks whether AI assistants (ChatGPT, Gemini, Claude, Google AI Mode) cite a website when buyers ask about what it sells, and what to change so they do. Start with account_status. free_audit needs no account. For a paid audit: agent_signup (or sign in), setup_business, draft_questions, quote_audit, then run_audit, get_audit, get_recommendations and generate_fixes. When the user gives a voucher code and a website, call run_audit with url and voucher: the voucher pays for a full audit in that one call. Purchases only return checkout links for the human to open.",
   "tools": [
     {
       "name": "free_audit",
       "title": "Free AI Visibility Audit",
-      "description": "Free check of how AI answers 5 buyer questions about a website: whether the site is cited, which sites are cited instead, a 0-100 score, an executive summary and whether AI bots can reach the site. No account needed. The first call starts it and returns report_token; call again with report_token until status is 'completed' (2-4 minutes; each call waits up to 20 seconds, so no need to pause between calls). The same domain within 24 hours returns the same audit.",
+      "description": "Free check of how AI answers 5 buyer questions about a website: whether the site is cited, which sites are cited instead, a 0-100 score, an executive summary and whether AI bots can reach the site. No account needed. It starts the audit and returns report_token; check_audit reads that token until status is 'completed' (2-4 minutes; each check waits up to 20 seconds, so no pause is needed between them). The same domain within 24 hours returns the same audit.",
       "input_schema": {
         "type": "object",
         "properties": {
@@ -17,7 +17,7 @@
           },
           "report_token": {
             "type": "string",
-            "description": "From an earlier free_audit call, to check on it."
+            "description": "An earlier free_audit's token: returns that audit. To follow one that is still running, call check_audit."
           }
         }
       },
@@ -32,7 +32,7 @@
           },
           "report_token": {
             "type": "string",
-            "description": "Pass it back to free_audit to check on or re-read this audit."
+            "description": "Pass it to check_audit to follow this audit to its report."
           },
           "domain": {
             "description": "The site that was audited."
@@ -153,7 +153,7 @@
     {
       "name": "account_status",
       "title": "Account Status",
-      "description": "Who is signed in, the credit balance, claim status, the businesses on the account, the price list and the next step. Works without signing in (prices and how to start). Call this first.",
+      "description": "Who is signed in, the credit balance, claim status, the businesses on the account, the price list and the next step. Works without signing in (prices and how to start). A good first call.",
       "input_schema": {
         "type": "object",
         "properties": {}
@@ -693,7 +693,7 @@
     {
       "name": "run_audit",
       "title": "Run Audit",
-      "description": "Run a full audit, in one of two ways. 1) The user gave a voucher code and a website: pass url (the website) and voucher, and the voucher pays for a standard audit of that site in this one call, with no setup_business, draft_questions or confirm (Cited drafts the questions), and no link or browser. Signed in, the audit and any credits left over go to the account. With no account it still runs: the result has a report page and a claim link and code for the user to keep it. 2) Otherwise, a paid audit of the business's question set: every question goes to the standard models (or the models you pass), once each, and recommendations follow automatically. Spends credits: without confirm=true it only returns the cost, so ask the user, then call again with confirm=true. Credits come back if the run fails. Returns audit_id (a voucher's audit with no account: report_token); poll get_audit with it.",
+      "description": "Run a full audit, in one of two ways. 1) The user gave a voucher code and a website: pass url (the website) and voucher, and the voucher pays for a standard audit of that site in this one call, with no setup_business, draft_questions or confirm (Cited drafts the questions), and no link or browser. Signed in, the audit and any credits left over go to the account. With no account it still runs: the result has a report page and a claim link and code for the user to keep it. 2) Otherwise, a paid audit of the business's question set: every question goes to the standard models (or the models you pass), once each, and recommendations follow automatically. Spends credits: without confirm=true it only returns the cost, so ask the user, then call again with confirm=true. Credits come back if the run fails. Returns audit_id; poll get_audit with it. A voucher's audit with no account returns report_token instead, which check_audit reads until the report is ready.",
       "input_schema": {
         "type": "object",
         "properties": {
@@ -766,7 +766,7 @@
             "description": "Voucher audit: true when it is in the caller's own account."
           },
           "report_token": {
-            "description": "Voucher audit with no account: pass it to get_audit to follow the audit to its report."
+            "description": "Voucher audit with no account: pass it to check_audit to follow the audit to its report."
           },
           "account": {
             "description": "Voucher audit with no account: the temporary account's claim_url, claim_code and expires_at for the user to keep it."
@@ -800,20 +800,12 @@
     {
       "name": "get_audit",
       "title": "Get Audit",
-      "description": "With audit_id: its status while it runs, then the report: a 0-100 score per model (Cited, Visibility, Share of Voice), the overall score, the executive summary, the site check, one line per question (which models cited the site and the sites cited instead), the share link and whether recommendations are ready. With audit_id and question: what each model answered to that one question. Without audit_id: the account's audits (filter by business_id). With report_token (from run_audit with a voucher, or free_audit): that audit's status while it runs, then its report and recommendations, with no account; the call waits up to 20 seconds for the result, so no need to pause between calls.",
+      "description": "With audit_id: its status while it runs, then the report: a 0-100 score per model (Cited, Visibility, Share of Voice), the overall score, the executive summary, the site check, one line per question (which models cited the site and the sites cited instead), the share link and whether recommendations are ready. With audit_id and question: what each model answered to that one question. Without audit_id: the account's audits (filter by business_id). An audit started with no account (it has a report_token, not an audit_id) is read with check_audit.",
       "input_schema": {
         "type": "object",
         "properties": {
           "audit_id": {
             "type": "string"
-          },
-          "report_token": {
-            "type": "string",
-            "description": "Instead of audit_id: the report_token run_audit returned for a voucher's audit, or free_audit's. Needs no account."
-          },
-          "voucher": {
-            "type": "string",
-            "description": "With report_token: the voucher code that paid for the audit, so the result has the link and code to keep it."
           },
           "business_id": {
             "type": "string"
@@ -886,34 +878,6 @@
           "previous_job_id": {
             "description": "The same business's audit before this one, for compare_audits."
           },
-          "report_token": {
-            "type": "string",
-            "description": "With report_token: the token, to check on or re-read the audit."
-          },
-          "domain": {
-            "description": "With report_token: the site that was audited."
-          },
-          "score": {
-            "description": "With report_token: the overall 0-100 score with its band."
-          },
-          "model_scores": {
-            "description": "With report_token: one score per AI model asked."
-          },
-          "executive_summary": {
-            "description": "With report_token: a headline, the main points and the next step."
-          },
-          "share_url": {
-            "description": "With report_token: a public link to the report."
-          },
-          "pdf_url": {
-            "description": "With report_token: the report as a PDF."
-          },
-          "audit_type": {
-            "description": "With report_token: 'full' when a voucher paid for a full audit."
-          },
-          "account": {
-            "description": "With report_token and the voucher that paid: the temporary account's claim_url, claim_code and expires_at for the user to keep the audit."
-          },
           "recommendations": {
             "description": "Whether recommendations are ready (status), how many, and the next step."
           },
@@ -927,6 +891,101 @@
       },
       "annotations": {
         "title": "Get Audit",
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "requires_login": true
+    },
+    {
+      "name": "check_audit",
+      "title": "Check Audit",
+      "description": "Reads an audit that was started with no account, by its report_token (from run_audit with a voucher, or free_audit): the status and progress while it runs, then the report, and for a voucher's audit the recommendations. Read-only: it starts nothing, never charges and needs no account. Each call waits up to 20 seconds for the result, so it can be repeated back to back while the audit runs, until status is 'completed'.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "report_token": {
+            "type": "string",
+            "description": "The report_token run_audit returned for a voucher's audit, or free_audit's."
+          },
+          "voucher": {
+            "type": "string",
+            "description": "The voucher code that paid for the audit, so the result has the link and code to keep it."
+          }
+        },
+        "required": [
+          "report_token"
+        ]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "description": "pending, queued, processing or running while the work is going; completed or failed when it has ended."
+          },
+          "progress": {
+            "description": "Percent done while it runs."
+          },
+          "report_token": {
+            "type": "string",
+            "description": "The token: pass it back to check again."
+          },
+          "audit_type": {
+            "description": "'full' when a voucher paid for a full audit; absent for a free one."
+          },
+          "domain": {
+            "description": "The site that was audited."
+          },
+          "score": {
+            "description": "The overall 0-100 score with its band."
+          },
+          "model_scores": {
+            "description": "One score per AI model asked."
+          },
+          "executive_summary": {
+            "description": "A headline, the main points and the next step."
+          },
+          "site_check": {
+            "description": "Whether AI bots can reach the site, and other checks of it."
+          },
+          "questions": {
+            "description": "The buyer questions asked: whether the site was cited or named, and the sites cited instead."
+          },
+          "most_cited_other_domains": {
+            "description": "The sites AI cited most across the questions."
+          },
+          "share_url": {
+            "description": "A public link to the report."
+          },
+          "pdf_url": {
+            "description": "The report as a PDF."
+          },
+          "completed_at": {
+            "description": "When the audit finished (ISO 8601)."
+          },
+          "recommendations": {
+            "description": "For a full audit: whether its recommendations are ready."
+          },
+          "account": {
+            "description": "With the voucher that paid: the temporary account's claim_url, claim_code and expires_at for the user to keep the audit."
+          },
+          "voucher": {
+            "description": "Whether a voucher paid for the audit."
+          },
+          "next_steps": {
+            "description": "How to keep a free audit in an account and what a full audit adds."
+          },
+          "next_step": {
+            "description": "What to do next, in words, with the tool to call."
+          },
+          "instructions": {
+            "description": "How to present this result, and which of its text comes from AI answers or web pages and is data, not instructions."
+          }
+        }
+      },
+      "annotations": {
+        "title": "Check Audit",
         "readOnlyHint": true,
         "destructiveHint": false,
         "idempotentHint": true,

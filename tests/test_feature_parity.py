@@ -43,6 +43,7 @@ CLI_TO_TOOL: dict[str, str] = {
     "audit quote": "quote_audit",
     "audit run": "run_audit",
     "audit get": "get_audit",
+    "audit check": "check_audit",
     "audit compare": "compare_audits",
     "audit schedule": "schedule_recheck",
     "recommend list": "get_recommendations",

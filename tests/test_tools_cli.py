@@ -77,8 +77,8 @@ def _cli(runner, cli_app, *args):
         ),
         (["audit", "get"], "get_audit", {}),
         (
-            ["audit", "get", "--report-token", "instant_ab", "--voucher", "CITED-AAAA"],
-            "get_audit",
+            ["audit", "check", "instant_ab", "--voucher", "CITED-AAAA"],
+            "check_audit",
             {"report_token": "instant_ab", "voucher": "CITED-AAAA"},
         ),
         (["audit", "get", "a1", "--answers"], "get_audit",
@@ -203,10 +203,10 @@ def test_voucher_audit_without_an_account_shows_the_claim_link_and_code(
     assert "cited audit run --site acme.com --voucher CITED-AAAA" in text
 
 
-def test_voucher_audit_with_a_report_token_is_checked_with_audit_get(
+def test_voucher_audit_with_a_report_token_is_checked_with_audit_check(
     runner, cli_app, tool_calls
 ):
-    """The check is a read: `audit get --report-token`, not a second `audit run`."""
+    """The check is a read: `audit check`, not a second `audit run`."""
     calls, responses = tool_calls
     running = {
         "audit_type": "full",
@@ -224,24 +224,34 @@ def test_voucher_audit_with_a_report_token_is_checked_with_audit_get(
     )
     assert result.exit_code == 0, result.output
     text = " ".join(result.output.split())
-    assert "cited audit get --report-token instant_ab --voucher CITED-AAAA --wait" in text
+    assert "cited audit check instant_ab --voucher CITED-AAAA --wait" in text
 
     # No voucher on the read: the result names no code, and the hint leaves it out
-    responses["get_audit"] = (200, {**running, "voucher": {"applied": True}})
+    responses["check_audit"] = (200, {**running, "voucher": {"applied": True}})
     result = runner.invoke(
-        cli_app, ["--env", "local", "--text", "audit", "get", "--report-token", "instant_ab"]
+        cli_app, ["--env", "local", "--text", "audit", "check", "instant_ab"]
     )
     assert result.exit_code == 0, result.output
     text = " ".join(result.output.split())
     assert "A voucher paid for a full audit of acme.com" in text
-    assert "cited audit get --report-token instant_ab --wait" in text
-    assert calls[-1] == ("get_audit", {"report_token": "instant_ab"})
+    assert "cited audit check instant_ab --wait" in text
+    assert calls[-1] == ("check_audit", {"report_token": "instant_ab"})
 
 
-def test_audit_get_voucher_needs_a_report_token(runner, cli_app, tool_calls):
-    calls, _ = tool_calls
-    assert _cli(runner, cli_app, "audit", "get", "--voucher", "CITED-AAAA").exit_code == 2
-    assert calls == []
+def test_audit_check_works_without_a_login(runner, cli_app, creds):
+    """No saved login or key is read or sent: the report token is enough."""
+    seen: dict = {}
+
+    def _handler(request: httpx.Request) -> httpx.Response:
+        seen["headers"] = request.headers
+        return httpx.Response(200, json={"status": "processing", "audit_type": "full"})
+
+    with respx.mock:
+        respx.post(f"{API}/agent/tools/check_audit").mock(side_effect=_handler)
+        result = _cli(runner, cli_app, "audit", "check", "instant_ab")
+    assert result.exit_code == 0, result.output
+    assert "cookie" not in seen["headers"]
+    assert "x-agent-api-key" not in seen["headers"]
 
 
 def test_voucher_audit_in_the_account_points_at_audit_get(runner, cli_app, tool_calls):

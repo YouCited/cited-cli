@@ -315,14 +315,14 @@ def _voucher(data: dict[str, Any], console: Console) -> None:
         if token:
             # A read: it never charges and needs no login
             with_code = f" --voucher {code}" if code else ""
-            check = f"cited audit get --report-token {token}{with_code} --wait"
+            check = f"cited audit check {token}{with_code} --wait"
         else:
             check = f"cited audit run --site {domain} --voucher {code}"
         console.print(f"→ Check on it: {check}", markup=False)
 
 
 def _by_token(data: dict[str, Any], console: Console) -> None:
-    """``cited audit get --report-token``: a voucher's full audit, or a free one."""
+    """``cited audit check``: a voucher's full audit, or a free one."""
     (_voucher if data.get("audit_type") == "full" else _free)(data, console)
 
 
@@ -431,6 +431,39 @@ def _one_question(question: dict[str, Any], console: Console) -> None:
             console.print("Cited instead: " + ", ".join(model["cited_instead"]), markup=False)
 
 
+@audit_app.command("check")
+def check(
+    ctx: typer.Context,
+    report_token: Annotated[
+        str,
+        typer.Argument(help="The report token of a voucher audit or a free audit"),
+    ],
+    voucher: Annotated[
+        str | None,
+        typer.Option("--voucher", help="The voucher that paid, to get the code to keep it"),
+    ] = None,
+    wait: Annotated[bool, typer.Option("--wait", help="Wait until it finishes")] = False,
+) -> None:
+    """Follow an audit that has no account, by its report token. No login needed.
+
+    The token comes from `cited audit run --site ... --voucher ...` or
+    `cited audit free`. It only reads: nothing starts and nothing is charged.
+    """
+    args = clean({"report_token": report_token, "voucher": voucher})
+    if not wait:
+        run(ctx, "check_audit", args, _by_token)
+        return
+    result, out = poll(
+        ctx, "check_audit", args,
+        done=lambda r: r.get("status") not in _RUNNING,
+        next_args=lambda r: args,
+        # Each check waits on the server (up to 20s) while the audit runs
+        interval=2.0,
+        timeout=1800.0,
+    )
+    print_result(result, out, human_formatter=_by_token)
+
+
 @audit_app.command("get")
 def get(
     ctx: typer.Context,
@@ -443,40 +476,8 @@ def get(
     answers: Annotated[bool, typer.Option("--answers", help="Full AI answers")] = False,
     wait: Annotated[bool, typer.Option("--wait", help="Wait until it finishes")] = False,
     limit: Annotated[int | None, typer.Option("--limit")] = None,
-    report_token: Annotated[
-        str | None,
-        typer.Option(
-            "--report-token",
-            help="A voucher audit's (or free audit's) report token. No login needed",
-        ),
-    ] = None,
-    voucher: Annotated[
-        str | None,
-        typer.Option("--voucher", help="With --report-token: the voucher that paid for it"),
-    ] = None,
 ) -> None:
-    """List audits, or one audit's status and report.
-
-    With --report-token (from `cited audit run --site ... --voucher ...`) it reads
-    that audit with no login and never charges.
-    """
-    if voucher and not report_token:
-        raise typer.BadParameter("--voucher goes with --report-token")
-    if report_token:
-        by_token = clean({"report_token": report_token, "voucher": voucher})
-        if not wait:
-            run(ctx, "get_audit", by_token, _by_token)
-            return
-        result, out = poll(
-            ctx, "get_audit", by_token,
-            done=lambda r: r.get("status") not in _RUNNING,
-            next_args=lambda r: by_token,
-            # Each check waits on the server (up to 20s) while the audit runs
-            interval=2.0,
-            timeout=1800.0,
-        )
-        print_result(result, out, human_formatter=_by_token)
-        return
+    """List audits, or one audit's status and report."""
     args = clean(
         {"audit_id": audit_id, "business_id": business, "question": question,
          "include_answers": answers, "limit": limit}

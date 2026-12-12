@@ -3,7 +3,7 @@
 <!-- MCP Registry ownership verification for PyPI (must match "name" in server.json) -->
 <!-- mcp-name: com.youcited/cited -->
 
-MCP server for [Cited](https://youcited.com): check whether ChatGPT, Gemini, Claude and Google AI Mode cite your website when buyers ask about what you sell, and get the fixes that get you cited. 21 tools over the [Model Context Protocol](https://modelcontextprotocol.io/): the 19 Cited tools, the same ones the hosted server at `mcp.youcited.com` serves, plus local `login` and `logout`.
+MCP server for [Cited](https://youcited.com): check whether ChatGPT, Gemini, Claude and Google AI Mode cite your website when buyers ask about what you sell, and get the fixes that get you cited. 22 tools over the [Model Context Protocol](https://modelcontextprotocol.io/): the 20 Cited tools, the same ones the hosted server at `mcp.youcited.com` serves, plus local `login` and `logout`.
 
 ## Install
 
@@ -152,6 +152,7 @@ Start with `account_status`: it says who is signed in, the credit balance, the b
 | `quote_audit` | What an audit costs, the balance and the models | yes |
 | `run_audit` | Run a paid audit; returns the price first, spends only with `confirm=true`. With `url` and `voucher`, the voucher pays for a full audit of that site in one call | yes (no with a voucher) |
 | `get_audit` | List audits, or one audit's status and report | yes |
+| `check_audit` | Follow an audit that has no account (a voucher's or a free one) by its `report_token`; read-only | no |
 | `compare_audits` | Citations won and lost against an earlier audit | yes |
 | `schedule_recheck` | Re-run the audit every N days, email and webhook alerts | yes |
 | `get_recommendations` | What to change, with item keys, evidence, status and fixes | yes |

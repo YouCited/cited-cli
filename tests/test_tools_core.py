@@ -24,6 +24,7 @@ EXPECTED_TOOLS = [
     "quote_audit",
     "run_audit",
     "get_audit",
+    "check_audit",
     "compare_audits",
     "schedule_recheck",
     "get_recommendations",
