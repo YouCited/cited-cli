@@ -34,7 +34,7 @@ Recommendations are written automatically after a paid audit. Continue with the 
 When the user gives a voucher code and a website, call `run_audit` with `url` and `voucher`. That one call runs a full audit the voucher pays for: no `setup_business`, `draft_questions` or `confirm`.
 
 - Signed in: the result has `audit_id`. Poll `get_audit` as in step 7. Credits left over stay in the account.
-- Not signed in: the result has `share_url` (the report page) and `account.claim_url` with `account.claim_code`. Give the user all three, then call `run_audit` again with the same `url` and `voucher` until `status` is `"completed"`. It never charges twice.
+- Not signed in: the result has `share_url` (the report page) and `account.claim_url` with `account.claim_code`. Give the user all three, then call `get_audit` with the result's `report_token` and the `voucher` until `status` is `"completed"`. That call only reads, so it needs no new approval and never charges.
 - `confirmation_required` means the voucher was redeemed into the account earlier, so the audit spends the balance: ask the user, then repeat with `confirm=true`.
 - An error means the voucher can't pay for the audit. Tell the user why. Do not run `free_audit` in its place unless they ask.
 
