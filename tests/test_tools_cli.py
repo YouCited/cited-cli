@@ -61,6 +61,11 @@ def _cli(runner, cli_app, *args):
              "personas": [{"name": "Ops lead", "description": "buys tools"}]},
         ),
         (
+            ["business", "setup", "-w", "acme.com", "--no-read-site"],
+            "setup_business",
+            {"website": "acme.com", "read_site": False},
+        ),
+        (
             ["business", "setup", "--id", "b1", "--remove-offering", "o1"],
             "setup_business",
             {"business_id": "b1", "offerings": [{"id": "o1", "remove": True}]},
@@ -427,6 +432,19 @@ def test_human_output_names_commands_not_tools(runner, cli_app, tool_calls):
     assert result.exit_code == 0, result.output
     assert "cited audit questions" in result.output
     assert "draft_questions" not in result.output
+
+
+def test_business_setup_says_what_came_from_the_website(runner, cli_app, tool_calls):
+    _, responses = tool_calls
+    responses["setup_business"] = (
+        200,
+        {"created": True, "business": {"id": "b1", "name": "Dempsey Linen"},
+         "prefilled_from_site": ["industry", "personas"],
+         "next_step": "Call draft_questions to draft the buyer questions to audit."},
+    )
+    result = runner.invoke(cli_app, ["--env", "local", "business", "setup", "-w", "acme.com"])
+    assert result.exit_code == 0, result.output
+    assert "From the website: industry, personas" in result.output
 
 
 def test_expired_login_says_to_sign_in_again(runner, cli_app, tool_calls):
