@@ -40,6 +40,11 @@ def _cli(runner, cli_app, *args):
         (["status"], "account_status", {}),
         (["auth", "status"], "account_status", {}),
         (["audit", "free", "acme.com", "--no-wait"], "free_audit", {"url": "acme.com"}),
+        (
+            ["audit", "free", "acme.com", "--focus", "uniform rentals", "--no-wait"],
+            "free_audit",
+            {"url": "acme.com", "focus": "uniform rentals"},
+        ),
         (["agent", "signup", "--name", "Claude"], "agent_signup", {"agent_name": "Claude"}),
         (
             ["agent", "signup", "--free-audit", "instant_ab_cd"],
@@ -74,6 +79,12 @@ def _cli(runner, cli_app, *args):
             ["audit", "run", "--site", "acme.com", "--voucher", "CITED-AAAA"],
             "run_audit",
             {"url": "acme.com", "voucher": "CITED-AAAA"},
+        ),
+        (
+            ["audit", "run", "--site", "acme.com", "--voucher", "CITED-AAAA",
+             "--focus", "uniform rentals"],
+            "run_audit",
+            {"url": "acme.com", "voucher": "CITED-AAAA", "focus": "uniform rentals"},
         ),
         (["audit", "get"], "get_audit", {}),
         (
@@ -171,6 +182,41 @@ def test_voucher_audit_needs_both_the_site_and_the_code(runner, cli_app, tool_ca
     assert _cli(runner, cli_app, "audit", "run", "--voucher", "CITED-AAAA").exit_code == 2
     assert _cli(runner, cli_app, "audit", "run", "--site", "acme.com").exit_code == 2
     assert calls == []
+
+
+def test_focus_goes_with_a_voucher(runner, cli_app, tool_calls):
+    calls, _ = tool_calls
+    result = _cli(runner, cli_app, "audit", "run", "--focus", "uniform rentals")
+    assert result.exit_code == 2
+    assert calls == []
+
+
+def test_voucher_audit_shows_its_focus_and_a_focus_it_did_not_use(
+    runner, cli_app, tool_calls
+):
+    _, responses = tool_calls
+    responses["run_audit"] = (
+        200,
+        {
+            "audit_type": "full",
+            "in_account": False,
+            "status": "processing",
+            "domain": "acme.com",
+            "report_token": "instant_ab",
+            "question_focus": "uniform rentals",
+            "focus_not_applied": "table linens",
+            "voucher": {"code": "CITED-AAAA", "applied": True},
+        },
+    )
+    result = runner.invoke(
+        cli_app,
+        ["--env", "local", "--text", "audit", "run", "--site", "acme.com",
+         "--voucher", "CITED-AAAA", "--focus", "table linens"],
+    )
+    assert result.exit_code == 0, result.output
+    text = " ".join(result.output.split())
+    assert "Questions focused on: uniform rentals" in text
+    assert "'table linens' was not used" in text
 
 
 def test_voucher_audit_works_without_a_login(runner, cli_app, creds):

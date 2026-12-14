@@ -58,8 +58,21 @@ def _checked_text(data: dict[str, Any]) -> str | None:
     return f"Cached result from {when}: free audits of a site are cached for {hours} hours."
 
 
+def _focus(data: dict[str, Any], console: Console) -> None:
+    """What the questions were drafted around, and a focus that was not used."""
+    if data.get("question_focus"):
+        console.print(f"Questions focused on: {data['question_focus']}", markup=False)
+    if data.get("focus_not_applied"):
+        console.print(
+            "This voucher already started an audit of this site, so the focus "
+            f"'{data['focus_not_applied']}' was not used (a voucher never pays twice).",
+            markup=False,
+        )
+
+
 def _free(data: dict[str, Any], console: Console) -> None:
     status = data.get("status")
+    _focus(data, console)
     if status in _RUNNING:
         console.print(
             f"Free audit {status}: check again with "
@@ -130,6 +143,10 @@ def free(
     token: Annotated[
         str | None, typer.Option("--token", help="Check an audit already started")
     ] = None,
+    focus: Annotated[
+        str | None,
+        typer.Option("--focus", help="What the questions are about, e.g. 'uniform rentals'"),
+    ] = None,
     wait: Annotated[
         bool, typer.Option("--wait/--no-wait", help="Wait for the report (2-4 minutes)")
     ] = True,
@@ -137,7 +154,7 @@ def free(
     """Free check of how AI answers 5 buyer questions about a site. No account needed."""
     if not url and not token:
         raise typer.BadParameter("Pass a website, or --token for an audit already started")
-    args = clean({"url": url, "report_token": token})
+    args = clean({"url": url, "report_token": token, "focus": focus if url else None})
     if not wait:
         run(ctx, "free_audit", args, _free)
         return
@@ -266,6 +283,7 @@ def _voucher(data: dict[str, Any], console: Console) -> None:
     """An audit a voucher paid for (``cited audit run --site ... --voucher ...``)."""
     domain = data.get("domain")
     code = (data.get("voucher") or {}).get("code")
+    _focus(data, console)
     if data.get("in_account"):
         console.print(
             f"Voucher {code} paid for a full audit of {domain}. It is in your account "
@@ -344,18 +362,30 @@ def run_audit(
         str | None,
         typer.Option("--voucher", help="Voucher code that pays for a full audit of --site"),
     ] = None,
+    focus: Annotated[
+        str | None,
+        typer.Option(
+            "--focus",
+            help="With --voucher: what the questions are about, e.g. 'uniform rentals'",
+        ),
+    ] = None,
     yes: Annotated[bool, typer.Option("--yes", "-y", help="Spend without asking")] = False,
 ) -> None:
     """Run a paid audit of the question set. Asks before spending unless --yes.
 
     With --site and --voucher the voucher pays for a full audit of that website
-    in one step, with or without an account.
+    in one step, with or without an account; --focus steers its questions.
     """
+    if focus and not voucher:
+        raise typer.BadParameter(
+            "--focus goes with --site and --voucher. To steer your own question set, "
+            "run: cited audit questions --regenerate --focus ..."
+        )
     if voucher or site:
         if not (voucher and site):
             raise typer.BadParameter("--site and --voucher go together")
         result, out = _confirm_and_rerun(
-            ctx, "run_audit", {"url": site, "voucher": voucher}, yes
+            ctx, "run_audit", clean({"url": site, "voucher": voucher, "focus": focus}), yes
         )
         formatter = render if result.get("confirmation_required") else _voucher
         print_result(result, out, human_formatter=formatter)
