@@ -1,19 +1,23 @@
 {
   "name": "cited",
   "title": "Cited",
-  "version": "6970300e613b",
+  "version": "492c910c49be",
   "instructions": "Cited checks whether AI assistants (ChatGPT, Gemini, Claude, Google AI Mode) cite a website when buyers ask about what it sells, and what to change so they do. Start with account_status. free_audit needs no account. For a paid audit: agent_signup (or sign in), setup_business, draft_questions, quote_audit, then run_audit, get_audit, get_recommendations and generate_fixes. When the user gives a voucher code and a website, call run_audit with url and voucher: the voucher pays for a full audit in that one call. Purchases only return checkout links for the human to open.",
   "tools": [
     {
       "name": "free_audit",
       "title": "Free AI Visibility Audit",
-      "description": "Free check of how AI answers 5 buyer questions about a website: whether the site is cited, which sites are cited instead, a 0-100 score, an executive summary and whether AI bots can reach the site. No account needed. It starts the audit and returns report_token; check_audit reads that token until status is 'completed' (2-4 minutes; each check waits up to 20 seconds, so no pause is needed between them). The same domain within 24 hours returns the same audit. Calls Cited's own API; reference: https://youcited.com/docs/integration-guides/agent-tools.",
+      "description": "Free check of how AI answers 5 buyer questions about a website: whether the site is cited, which sites are cited instead, a 0-100 score, an executive summary and whether AI bots can reach the site. No account needed. It starts the audit and returns report_token; check_audit reads that token until status is 'completed' (2-4 minutes; each check waits up to 20 seconds, so no pause is needed between them). Pass focus to steer the questions toward one product or service (e.g. 'uniform rentals' for a linen company). The same domain (and focus) within 24 hours returns the same audit. Calls Cited's own API; reference: https://youcited.com/docs/integration-guides/agent-tools.",
       "input_schema": {
         "type": "object",
         "properties": {
           "url": {
             "type": "string",
             "description": "Website to audit, e.g. example.com."
+          },
+          "focus": {
+            "type": "string",
+            "description": "Optional: what the buyer questions should be about, in a few words, e.g. 'uniform rentals'. Use it when the user names one product, service or market to check."
           },
           "report_token": {
             "type": "string",
@@ -284,7 +288,7 @@
     {
       "name": "setup_business",
       "title": "Set Up Business",
-      "description": "Add a business from its website, or update one (pass business_id). Only website is needed to add one: the name comes from the domain and industry defaults to 'other' unless you pass better ones. Also adds, changes or removes buyer personas and offerings (what the business sells). Unclaimed accounts can add one business.",
+      "description": "Add a business from its website, or update one (pass business_id). Only website is needed to add one: Cited reads the site and fills in the name, industry, profile, buyer personas and offerings you don't pass (listed in prefilled_from_site; read_site=false skips it). Also adds, changes or removes buyer personas and offerings (what the business sells). Unclaimed accounts can add one business.",
       "input_schema": {
         "type": "object",
         "properties": {
@@ -295,6 +299,10 @@
           "website": {
             "type": "string",
             "description": "e.g. example.com"
+          },
+          "read_site": {
+            "type": "boolean",
+            "description": "Adding only: fill in what you don't pass from the website (default true)."
           },
           "name": {
             "type": "string"
@@ -714,7 +722,7 @@
     {
       "name": "run_audit",
       "title": "Run Audit",
-      "description": "Run a full audit, in one of two ways. 1) The user gave a voucher code and a website: pass url (the website) and voucher, and the voucher pays for a standard audit of that site in this one call, with no setup_business, draft_questions or confirm (Cited drafts the questions), and no link or browser. Signed in, the audit and any credits left over go to the account. With no account it still runs: the result has a report page and a claim link and code for the user to keep it. 2) Otherwise, a paid audit of the business's question set: every question goes to the standard models (or the models you pass), once each, and recommendations follow automatically. Spends credits: without confirm=true it only returns the cost, so ask the user, then call again with confirm=true. Credits come back if the run fails. Returns audit_id; poll get_audit with it. A voucher's audit with no account returns report_token instead, which check_audit reads until the report is ready. Calls Cited's own API; reference: https://youcited.com/docs/integration-guides/agent-tools.",
+      "description": "Run a full audit, in one of two ways. 1) The user gave a voucher code and a website: pass url (the website) and voucher, and the voucher pays for a standard audit of that site in this one call, with no setup_business, draft_questions or confirm (Cited drafts the questions; pass focus to steer them), and no link or browser. Signed in, the audit and any credits left over go to the account. With no account it still runs: the result has a report page and a claim link and code for the user to keep it. 2) Otherwise, a paid audit of the business's question set: every question goes to the standard models (or the models you pass), once each, and recommendations follow automatically. Spends credits: without confirm=true it only returns the cost, so ask the user, then call again with confirm=true. Credits come back if the run fails. Returns audit_id; poll get_audit with it. A voucher's audit with no account returns report_token instead, which check_audit reads until the report is ready. Calls Cited's own API; reference: https://youcited.com/docs/integration-guides/agent-tools.",
       "input_schema": {
         "type": "object",
         "properties": {
@@ -729,6 +737,10 @@
           "voucher": {
             "type": "string",
             "description": "A Cited voucher code the user gave you (like CITED-AB12-CD34-EF56). It pays for the audit of url; the same code and site never charge twice."
+          },
+          "focus": {
+            "type": "string",
+            "description": "With voucher only: what the buyer questions should be about, in a few words, e.g. 'uniform rentals' for a linen company. Use it when the user names one product, service or market to check."
           },
           "models": {
             "type": "array",
