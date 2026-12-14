@@ -140,7 +140,7 @@ Start with `account_status`: it says who is signed in, the credit balance, the b
 
 | Tool | What it does | Login |
 |------|--------------|-------|
-| `free_audit` | Free check of how AI answers 5 buyer questions about a site; poll with `report_token` | no |
+| `free_audit` | Free check of how AI answers 5 buyer questions about a site (`focus` steers them); poll with `report_token` | no |
 | `agent_signup` | Create an account for your human without a login; the key is saved locally, the claim link and code are returned | no |
 | `account_status` | Who is signed in, balance, businesses, prices, next step | no |
 | `search_docs` | Search the Cited docs, or read one with `path` | no |
