@@ -30,6 +30,9 @@ def _setup(data: dict[str, Any], console: Console) -> None:
     business = data.get("business") or {}
     verb = "Added" if data.get("created") else "Updated"
     console.print(f"{verb} {business.get('name')} ({business.get('id')})", markup=False)
+    filled = data.get("prefilled_from_site") or []
+    if filled:
+        console.print(f"  From the website: {', '.join(filled)}", markup=False)
     for kind in ("personas", "offerings"):
         for item in data.get(kind) or []:
             what = "removed" if item.get("removed") else "saved"
@@ -70,6 +73,13 @@ def setup(
     ] = None,
     remove_persona: Annotated[list[str] | None, typer.Option("--remove-persona")] = None,
     remove_offering: Annotated[list[str] | None, typer.Option("--remove-offering")] = None,
+    read_site: Annotated[
+        bool | None,
+        typer.Option(
+            "--read-site/--no-read-site",
+            help="Adding: fill in what you don't pass from the website (default on)",
+        ),
+    ] = None,
 ) -> None:
     """Add a business from its website, or update one with --id."""
     args = clean(
@@ -91,6 +101,8 @@ def setup(
             "offerings": _people(offering, remove_offering),
         }
     )
+    if read_site is False:  # clean() drops False
+        args["read_site"] = False
     run(ctx, "setup_business", args, _setup)
 
 
