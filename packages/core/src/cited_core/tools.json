@@ -1,7 +1,7 @@
 {
   "name": "cited",
   "title": "Cited",
-  "version": "ff7e6e3cb48c",
+  "version": "bf84cf6d8650",
   "instructions": "Cited checks whether AI assistants (ChatGPT, Gemini, Claude, Google AI Mode) cite a website when buyers ask about what it sells, and what to change so they do. Start with account_status. free_audit needs no account. For a paid audit: agent_signup (or sign in), setup_business, draft_questions, quote_audit, then run_audit, get_audit, get_recommendations and generate_fixes. When the user gives a voucher code and a website, call run_audit with url and voucher: the voucher pays for a full audit in that one call. Purchases only return checkout links for the human to open.",
   "tools": [
     {
@@ -1159,7 +1159,7 @@
     {
       "name": "get_recommendations",
       "title": "Get Recommendations",
-      "description": "What to change on the site to get cited, from an audit: one item per buyer question the site loses and per site change, each with item_key, status (open, done, dismissed), the evidence behind it and its fix if one was made. Open items only unless include_closed. Also the price of fixes (the first ones are included with each audit).",
+      "description": "What to change on the site to get cited, from an audit: one item per buyer question the site loses (fewer than half of the search models cite it) and per site change, each with item_key, status (open, done, dismissed), the evidence behind it and its fix if one was made. At most one open item per question (5 on a standard audit, up to 8); the rest wait and move up when one is done or dismissed. Open items only unless include_closed. Also the price of fixes (free for each open item on a paid audit).",
       "input_schema": {
         "type": "object",
         "properties": {
