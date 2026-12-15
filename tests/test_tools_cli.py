@@ -81,6 +81,11 @@ def _cli(runner, cli_app, *args):
         (["audit", "quote", "-m", "gpt-5"], "quote_audit", {"models": ["gpt-5"]}),
         (["audit", "run", "--yes"], "run_audit", {"confirm": True}),
         (
+            ["audit", "run", "--compare-crawlers", "--yes"],
+            "run_audit",
+            {"compare_crawlers": True, "confirm": True},
+        ),
+        (
             ["audit", "run", "--site", "acme.com", "--voucher", "CITED-AAAA"],
             "run_audit",
             {"url": "acme.com", "voucher": "CITED-AAAA"},
