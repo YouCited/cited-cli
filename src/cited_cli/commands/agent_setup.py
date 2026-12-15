@@ -1,7 +1,7 @@
 """`cited agent setup` — connect local AI clients to the hosted Cited MCP server.
 
-Writes (or prints) MCP config for Claude Code, Claude Desktop, Cursor and
-Codex. It always merges into existing config and never replaces an existing
+Writes (or prints) MCP config for Claude Code, Claude Desktop, Cursor, Codex,
+VS Code and Gemini CLI. It always merges into existing config and never replaces an existing
 ``cited`` entry; any file it changes is backed up first.
 """
 
@@ -27,13 +27,24 @@ from cited_core.config.constants import DEFAULT_ENV, MCP_URLS
 from cited_core.config.manager import ConfigManager
 
 SERVER_NAME = "cited"
-CLIENTS = ("claude-code", "claude-desktop", "cursor", "codex")
+CLIENTS = ("claude-code", "claude-desktop", "cursor", "codex", "vscode", "gemini")
 CLIENT_LABELS = {
     "claude-code": "Claude Code",
     "claude-desktop": "Claude Desktop",
     "cursor": "Cursor",
     "codex": "Codex",
+    "vscode": "VS Code",
+    "gemini": "Gemini CLI",
 }
+
+# `--try`: the address that asks for no sign-in up front. The free audit, a
+# voucher's audit and the docs work at once; the client is asked to sign in
+# only when a tool needs an account.
+TRY_PATH = "/mcp/try"
+TRY_STEP = (
+    "No sign-in is needed to start: the free audit, a voucher's audit and docs search "
+    "work right away. Your client asks you to sign in when a tool needs your account."
+)
 
 # The Claude Code plugin (skills, slash commands, geo-analyst agent) is published
 # from this repo: the marketplace at .claude-plugin/marketplace.json, named
@@ -98,11 +109,31 @@ def detect_clients() -> dict[str, bool]:
         "claude-desktop": claude_desktop_config_path().parent.is_dir(),
         "cursor": bool(_which("cursor")) or (home / ".cursor").is_dir(),
         "codex": bool(_which("codex")) or (home / ".codex").is_dir(),
+        "vscode": bool(_which("code")) or vscode_user_config_path().parent.is_dir(),
+        "gemini": bool(_which("gemini")) or (home / ".gemini").is_dir(),
     }
 
 
-def mcp_url_for(env: str) -> str:
-    return f"{MCP_URLS.get(env, MCP_URLS[DEFAULT_ENV])}/mcp"
+def vscode_user_config_path() -> Path:
+    """The default profile's mcp.json (read only here: `code --add-mcp` writes it)."""
+    home = _home()
+    if sys.platform == "darwin":
+        base = home / "Library" / "Application Support"
+    elif sys.platform == "win32":
+        base = Path(os.environ.get("APPDATA") or home / "AppData" / "Roaming")
+    else:
+        base = Path(os.environ.get("XDG_CONFIG_HOME") or home / ".config")
+    return base / "Code" / "User" / "mcp.json"
+
+
+def mcp_url_for(env: str, no_signin: bool = False) -> str:
+    base = MCP_URLS.get(env, MCP_URLS[DEFAULT_ENV])
+    return f"{base}{TRY_PATH}" if no_signin else f"{base}/mcp"
+
+
+def _signin(url: str, steps: list[str]) -> list[str]:
+    """The sign-in steps for ``url``: none on the no-sign-in address."""
+    return [TRY_STEP] if url.endswith(TRY_PATH) else steps
 
 
 # ---------------------------------------------------------------------------
@@ -221,10 +252,10 @@ def merge_codex_toml(path: Path, url: str, apply: bool) -> dict[str, Any]:
 
 
 def setup_claude_code(url: str, apply: bool) -> dict[str, Any]:
-    next_steps = [
+    next_steps = _signin(url, [
         "In Claude Code, run /mcp, select 'cited' and choose Authenticate to log in "
         "(the free audit and docs search work without logging in).",
-    ]
+    ])
     cmd = ["claude", "mcp", "add", "--transport", "http", "--scope", "user", SERVER_NAME, url]
     if _which("claude"):
         result: dict[str, Any] = {"method": "cli", "command": cmd, "next_steps": next_steps}
@@ -257,7 +288,7 @@ def setup_claude_code(url: str, apply: bool) -> dict[str, Any]:
 
 def setup_cursor(url: str, apply: bool) -> dict[str, Any]:
     res = merge_json_server(_home() / ".cursor" / "mcp.json", {"url": url}, apply)
-    res["next_steps"] = [
+    res["next_steps"] = ["Restart Cursor.", TRY_STEP] if url.endswith(TRY_PATH) else [
         "Restart Cursor, open Settings → MCP, and click 'Login' next to cited "
         "to authenticate.",
     ]
@@ -266,7 +297,7 @@ def setup_cursor(url: str, apply: bool) -> dict[str, Any]:
 
 def setup_codex(url: str, apply: bool) -> dict[str, Any]:
     path = _home() / ".codex" / "config.toml"
-    next_steps = [f"Run `codex mcp login {SERVER_NAME}` to authenticate."]
+    next_steps = _signin(url, [f"Run `codex mcp login {SERVER_NAME}` to authenticate."])
     cmd = ["codex", "mcp", "add", SERVER_NAME, "--url", url]
     # Check the file first: it is where both `codex mcp add` and we would write.
     res = merge_codex_toml(path, url, apply=False)
@@ -288,12 +319,82 @@ def setup_codex(url: str, apply: bool) -> dict[str, Any]:
     return {**result, "status": "configured"}
 
 
+def setup_vscode(url: str, apply: bool) -> dict[str, Any]:
+    """VS Code keeps user-level servers in its profile's mcp.json (key ``servers``).
+
+    Only `code --add-mcp` writes it, so a profile other than the default works
+    too; the default profile's file is read to spot an entry that is already there.
+    """
+    entry = {"type": "http", "url": url}
+    cmd = ["code", "--add-mcp", json.dumps({"name": SERVER_NAME, **entry})]
+    next_steps = _signin(url, [
+        "In VS Code, run 'MCP: List Servers' from the Command Palette, pick cited and "
+        "choose Start Server. Your browser opens to log in when a tool needs your account.",
+    ])
+    check = merge_json_server(vscode_user_config_path(), entry, apply=False, key="servers")
+    if check["status"] in ("already_configured", "conflict"):
+        return {**check, "next_steps": next_steps}
+    if not _which("code"):
+        return {
+            "method": "manual",
+            "status": "instructions",
+            "message": ("The `code` command isn't on your PATH, so add the server in VS Code "
+                        "(or run 'Shell Command: Install code command in PATH' and re-run)."),
+            "next_steps": [
+                "In VS Code, run 'MCP: Add Server' from the Command Palette.",
+                f"Choose HTTP, enter {url}, name it '{SERVER_NAME}' and choose Global.",
+                *next_steps,
+            ],
+        }
+    result: dict[str, Any] = {"method": "cli", "command": cmd, "next_steps": next_steps}
+    if not apply:
+        return {**result, "status": "would_configure"}
+    try:
+        done = _run(cmd)
+    except (OSError, subprocess.SubprocessError) as e:
+        return {**result, "status": "error", "message": f"Could not run code: {e}"}
+    if done.returncode != 0:
+        err = (done.stderr or done.stdout or "").strip()
+        return {**result, "status": "error", "message": f"`code --add-mcp` failed: {err}"}
+    return {**result, "status": "configured"}
+
+
+def setup_gemini(url: str, apply: bool) -> dict[str, Any]:
+    """Gemini CLI: ``mcpServers.cited.httpUrl`` in ~/.gemini/settings.json."""
+    path = _home() / ".gemini" / "settings.json"
+    entry = {"httpUrl": url}
+    next_steps = _signin(url, [
+        f"In Gemini CLI, run `/mcp auth {SERVER_NAME}` to log in "
+        "(the free audit and docs search work without logging in).",
+    ])
+    cmd = ["gemini", "mcp", "add", "--transport", "http", "--scope", "user", SERVER_NAME, url]
+    # Check the file first: it is where both `gemini mcp add` and we would write.
+    res = merge_json_server(path, entry, apply=False)
+    if res["status"] != "would_configure" or not _which("gemini"):
+        if res["status"] == "would_configure" and apply:
+            res = merge_json_server(path, entry, apply=True)
+        return {**res, "next_steps": next_steps}
+    result: dict[str, Any] = {"method": "cli", "command": cmd, "path": str(path),
+                              "next_steps": next_steps}
+    if not apply:
+        return {**result, "status": "would_configure"}
+    try:
+        done = _run(cmd)
+    except (OSError, subprocess.SubprocessError) as e:
+        return {**result, "status": "error", "message": f"Could not run gemini: {e}"}
+    if done.returncode != 0:
+        err = (done.stderr or done.stdout or "").strip()
+        return {**result, "status": "error", "message": f"`{' '.join(cmd)}` failed: {err}"}
+    return {**result, "status": "configured"}
+
+
 def setup_claude_desktop(url: str, apply: bool, write_config: bool) -> dict[str, Any]:
     connector_steps = [
         "Open Claude Desktop → Settings → Connectors (Customize > Connectors).",
         "Click '+' → 'Add custom connector'.",
         f"Enter the URL {url} and click Add.",
-        "Your browser opens to log in to Cited on first use.",
+        TRY_STEP if url.endswith(TRY_PATH)
+        else "Your browser opens to log in to Cited on first use.",
         f"Guide: {CONNECTOR_GUIDE}",
     ]
     if not write_config:
@@ -356,6 +457,10 @@ def run_setup(
                 return setup_cursor(url, do_apply)
             if client == "codex":
                 return setup_codex(url, do_apply)
+            if client == "vscode":
+                return setup_vscode(url, do_apply)
+            if client == "gemini":
+                return setup_gemini(url, do_apply)
             return setup_claude_desktop(url, do_apply, desktop_config)
 
         plan = _do(False)
@@ -426,7 +531,8 @@ def agent_setup(
         str,
         typer.Option(
             "--client", "-c",
-            help="claude-code, claude-desktop, cursor, codex, or all (installed clients)",
+            help="claude-code, claude-desktop, cursor, codex, vscode, gemini, "
+                 "or all (installed clients)",
         ),
     ] = "all",
     dry_run: Annotated[
@@ -443,9 +549,18 @@ def agent_setup(
                  "printing custom-connector steps",
         ),
     ] = False,
+    try_first: Annotated[
+        bool,
+        typer.Option(
+            "--try",
+            help="Connect to the no-sign-in address (/mcp/try): the free audit, a voucher's "
+                 "audit and docs work at once, and the client asks you to sign in only "
+                 "when a tool needs your account",
+        ),
+    ] = False,
     json_flag: Annotated[bool, typer.Option("--json", help="Output as JSON")] = False,
 ) -> None:
-    """Connect Claude Code, Claude Desktop, Cursor or Codex to the Cited MCP server.
+    """Connect Claude Code, Claude Desktop, Cursor, Codex, VS Code or Gemini CLI to Cited.
 
     Merges into existing config (never replaces an existing 'cited' entry) and
     backs up any file before changing it.
@@ -456,7 +571,7 @@ def agent_setup(
         out = OutputContext(json_mode=True, quiet=out.quiet, no_color=out.no_color)
     cfg: ConfigManager = obj.get("config", ConfigManager())
     env = cfg.get_environment(obj.get("profile", "default"), obj.get("env_override"))
-    url = mcp_url_for(env)
+    url = mcp_url_for(env, no_signin=try_first)
 
     choice = client.strip().lower()
     if choice != "all" and choice not in CLIENTS:
