@@ -1,7 +1,7 @@
 {
   "name": "cited",
   "title": "Cited",
-  "version": "492c910c49be",
+  "version": "25861e6adeb5",
   "instructions": "Cited checks whether AI assistants (ChatGPT, Gemini, Claude, Google AI Mode) cite a website when buyers ask about what it sells, and what to change so they do. Start with account_status. free_audit needs no account. For a paid audit: agent_signup (or sign in), setup_business, draft_questions, quote_audit, then run_audit, get_audit, get_recommendations and generate_fixes. When the user gives a voucher code and a website, call run_audit with url and voucher: the voucher pays for a full audit in that one call. Purchases only return checkout links for the human to open.",
   "tools": [
     {
@@ -288,7 +288,7 @@
     {
       "name": "setup_business",
       "title": "Set Up Business",
-      "description": "Add a business from its website, or update one (pass business_id). Only website is needed to add one: Cited reads the site and fills in the name, industry, profile, buyer personas and offerings you don't pass (listed in prefilled_from_site; read_site=false skips it). Also adds, changes or removes buyer personas and offerings (what the business sells). Unclaimed accounts can add one business.",
+      "description": "Add a business from its website, or update one (pass business_id). Only website is needed to add one: Cited reads the site and fills in the name, industry, profile, buyer personas and offerings you don't pass (listed in prefilled_from_site; site_read says if the read failed; read_site=false skips it). Also adds, changes or removes buyer personas and offerings (what the business sells). Unclaimed accounts can add one business.",
       "input_schema": {
         "type": "object",
         "properties": {
