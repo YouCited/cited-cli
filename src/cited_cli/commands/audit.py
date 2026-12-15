@@ -354,6 +354,13 @@ def run_audit(
     ] = None,
     country: Annotated[str | None, typer.Option("--country")] = None,
     deep: Annotated[bool, typer.Option("--deep", help="Deeper recommendations")] = False,
+    compare_crawlers: Annotated[
+        bool,
+        typer.Option(
+            "--compare-crawlers",
+            help="Also check what AI crawlers see without JavaScript (free)",
+        ),
+    ] = False,
     site: Annotated[
         str | None,
         typer.Option("--site", help="Website to audit with --voucher, e.g. example.com"),
@@ -375,6 +382,8 @@ def run_audit(
 
     With --site and --voucher the voucher pays for a full audit of that website
     in one step, with or without an account; --focus steers its questions.
+    --compare-crawlers reads the site's pages again without JavaScript, the way
+    most AI crawlers do, and adds what they miss to the site check.
     """
     if focus and not voucher:
         raise typer.BadParameter(
@@ -397,6 +406,7 @@ def run_audit(
             "engines": engine,
             "country": country,
             "deep_recommendations": deep,
+            "compare_crawlers": compare_crawlers,
         }
     )
     result, out = _confirm_and_rerun(ctx, "run_audit", args, yes)
