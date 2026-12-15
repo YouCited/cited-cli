@@ -140,7 +140,7 @@ When the backend adds a tool:
 
 Releases run in GitHub Actions; no laptop is needed. Release only when John asks for one.
 
-1. On a branch, run `python scripts/bump_version.py <version>`, which updates `cited_core/__init__.py`, the three `pyproject.toml` files, the `cited-core`/`cited-mcp` minimums and `server.json`. Open a "Release <version>" PR.
+1. On a branch, run `python scripts/sync_tools_manifest.py` first and commit any change: the release's live check compares the published `tools.json` with prod, so a backend wording change since the last three-hourly refresh turns the release run red (0.8.5 did). Then run `python scripts/bump_version.py <version>`, which updates `cited_core/__init__.py`, the three `pyproject.toml` files, the `cited-core`/`cited-mcp` minimums and `server.json`. Open a "Release <version>" PR.
 2. Merge it once CI is green. `.github/workflows/release.yml` runs on the push to main:
     - publishes cited-core, cited-mcp and cited-cli to PyPI (`PYPI_TOKEN`, environment `Prod`)
     - creates the `v<version>` GitHub release and tag
