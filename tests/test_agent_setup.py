@@ -100,7 +100,7 @@ def test_interactive_accept_writes(runner, cli_app, home, monkeypatch):
 
 
 def test_unknown_client(runner, cli_app, home):
-    result = _invoke(runner, cli_app, "-c", "vscode")
+    result = _invoke(runner, cli_app, "-c", "windsurf")
     assert result.exit_code == 4
 
 
@@ -320,3 +320,141 @@ def test_human_output_mentions_plugin(runner, cli_app, home):
     result = runner.invoke(cli_app, ["--text", "agent", "setup", "--dry-run"])
     assert result.exit_code == 0, result.output
     assert "/plugin install cited@youcited" in result.output
+
+
+# --- VS Code ------------------------------------------------------------------
+
+TRY_URL = "https://mcp.youcited.com/mcp/try"
+
+
+def test_vscode_with_cli_runs_add_mcp(runner, cli_app, home, monkeypatch):
+    calls: list[list[str]] = []
+
+    def fake_run(cmd: list[str]) -> subprocess.CompletedProcess[str]:
+        calls.append(cmd)
+        return subprocess.CompletedProcess(cmd, 0, "", "")
+
+    monkeypatch.setattr(setup_mod, "_which", lambda n: "/usr/bin/code" if n == "code" else None)
+    monkeypatch.setattr(setup_mod, "_run", fake_run)
+
+    result = _invoke(runner, cli_app, "--yes")
+    assert result.exit_code == 0, result.output
+    assert _by_client(result.output)["vscode"]["status"] == "configured"
+    assert len(calls) == 1 and calls[0][:2] == ["code", "--add-mcp"]
+    assert json.loads(calls[0][2]) == {"name": "cited", "type": "http", "url": PROD_URL}
+
+
+def test_vscode_already_in_the_user_file_runs_nothing(runner, cli_app, home, monkeypatch):
+    cfg_path = home / ".config" / "Code" / "User" / "mcp.json"
+    cfg_path.parent.mkdir(parents=True)
+    cfg_path.write_text(json.dumps({"servers": {"cited": {"type": "http", "url": PROD_URL}}}))
+    monkeypatch.setattr(setup_mod, "_which", lambda n: "/usr/bin/code" if n == "code" else None)
+
+    result = _invoke(runner, cli_app, "--yes", "-c", "vscode")
+    assert result.exit_code == 0, result.output
+    assert _by_client(result.output)["vscode"]["status"] == "already_configured"
+
+    cfg_path.write_text(json.dumps({"servers": {"cited": {"type": "http", "url": "https://x"}}}))
+    result = _invoke(runner, cli_app, "--yes", "-c", "vscode")
+    assert _by_client(result.output)["vscode"]["status"] == "conflict"
+    assert _backups(cfg_path) == []
+
+
+def test_vscode_without_cli_prints_steps(runner, cli_app, home):
+    (home / ".config" / "Code" / "User").mkdir(parents=True)
+
+    result = _invoke(runner, cli_app, "--yes")
+    assert result.exit_code == 0, result.output
+    vscode = _by_client(result.output)["vscode"]
+    assert vscode["status"] == "instructions"
+    assert any(PROD_URL in s for s in vscode["next_steps"])
+    assert list((home / ".config" / "Code" / "User").iterdir()) == []
+
+
+def test_vscode_path_on_macos(home, monkeypatch):
+    monkeypatch.setattr(setup_mod.sys, "platform", "darwin")
+    assert setup_mod.vscode_user_config_path() == (
+        home / "Library" / "Application Support" / "Code" / "User" / "mcp.json"
+    )
+
+
+# --- Gemini CLI ---------------------------------------------------------------
+
+
+def test_gemini_merges_settings_and_is_idempotent(runner, cli_app, home):
+    cfg_path = home / ".gemini" / "settings.json"
+    cfg_path.parent.mkdir()
+    cfg_path.write_text(json.dumps({"theme": "Default", "mcpServers": {"other": {"url": "u"}}}))
+
+    result = _invoke(runner, cli_app, "--yes")
+    assert result.exit_code == 0, result.output
+    gemini = _by_client(result.output)["gemini"]
+    assert gemini["status"] == "configured"
+    assert any("/mcp auth cited" in s for s in gemini["next_steps"])
+    cfg = json.loads(cfg_path.read_text())
+    assert cfg["theme"] == "Default"
+    assert cfg["mcpServers"] == {"other": {"url": "u"}, "cited": {"httpUrl": PROD_URL}}
+    assert len(_backups(cfg_path)) == 1
+
+    again = _invoke(runner, cli_app, "--yes")
+    assert _by_client(again.output)["gemini"]["status"] == "already_configured"
+    assert len(_backups(cfg_path)) == 1
+
+
+def test_gemini_with_cli_runs_mcp_add(runner, cli_app, home, monkeypatch):
+    calls: list[list[str]] = []
+
+    def fake_run(cmd: list[str]) -> subprocess.CompletedProcess[str]:
+        calls.append(cmd)
+        return subprocess.CompletedProcess(cmd, 0, "", "")
+
+    monkeypatch.setattr(
+        setup_mod, "_which", lambda n: "/usr/bin/gemini" if n == "gemini" else None
+    )
+    monkeypatch.setattr(setup_mod, "_run", fake_run)
+
+    result = _invoke(runner, cli_app, "--yes")
+    assert result.exit_code == 0, result.output
+    assert _by_client(result.output)["gemini"]["status"] == "configured"
+    assert calls == [
+        ["gemini", "mcp", "add", "--transport", "http", "--scope", "user", "cited", PROD_URL]
+    ]
+
+
+# --- --try --------------------------------------------------------------------
+
+
+def test_try_uses_the_no_signin_address_and_drops_login_steps(runner, cli_app, home):
+    (home / ".cursor").mkdir()
+    (home / ".codex").mkdir()
+    (home / ".gemini").mkdir()
+
+    result = _invoke(runner, cli_app, "--yes", "--try")
+    assert result.exit_code == 0, result.output
+    data = json.loads(result.output)
+    assert data["mcp_url"] == TRY_URL
+    by = _by_client(result.output)
+    assert json.loads((home / ".cursor" / "mcp.json").read_text())["mcpServers"]["cited"] == {
+        "url": TRY_URL
+    }
+    assert tomllib.loads((home / ".codex" / "config.toml").read_text())["mcp_servers"][
+        "cited"
+    ] == {"url": TRY_URL}
+    assert json.loads((home / ".gemini" / "settings.json").read_text())["mcpServers"][
+        "cited"
+    ] == {"httpUrl": TRY_URL}
+    for client in ("cursor", "codex", "gemini"):
+        steps = " ".join(by[client]["next_steps"])
+        assert "No sign-in is needed" in steps
+        assert "login" not in steps.lower() and "log in" not in steps.lower()
+
+
+def test_try_leaves_an_existing_sign_in_entry_alone(runner, cli_app, home):
+    cfg_path = home / ".cursor" / "mcp.json"
+    cfg_path.parent.mkdir()
+    cfg_path.write_text(json.dumps({"mcpServers": {"cited": {"url": PROD_URL}}}))
+
+    result = _invoke(runner, cli_app, "--yes", "--try", "-c", "cursor")
+    assert result.exit_code == 0, result.output
+    assert _by_client(result.output)["cursor"]["status"] == "conflict"
+    assert json.loads(cfg_path.read_text())["mcpServers"]["cited"] == {"url": PROD_URL}

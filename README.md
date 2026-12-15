@@ -6,7 +6,7 @@ Command-line interface for the [Cited](https://youcited.com) GEO (Generative Eng
 
 - **Free audit, no login:** call the `free_audit` MCP tool (or run `cited audit free example.com`) to see how AI answers 5 buyer questions about a site, and who it cites instead.
 - **MCP server:** `https://mcp.youcited.com/mcp` (streamable HTTP, OAuth login on first use), listed in the [MCP Registry](https://registry.modelcontextprotocol.io) as `com.youcited/cited`. No account yet? `https://mcp.youcited.com/mcp/try` runs the free audit, docs and a voucher's audit with no sign-in, and asks for sign-in only when a tool needs an account. In Claude and ChatGPT, audit results show as an interactive report card. Spending tools return the price first and spend only with `confirm=true`. Also on PyPI as [`cited-mcp`](https://pypi.org/project/cited-mcp/) for local stdio.
-- **One-command setup:** `cited agent setup` connects Claude Code, Cursor and Codex (and prints the Claude Desktop connector steps). Add `--dry-run` to preview.
+- **One-command setup:** `cited agent setup` connects Claude Code, Cursor, Codex, VS Code and Gemini CLI (and prints the Claude Desktop connector steps). Add `--dry-run` to preview.
 - **No account yet:** `cited agent signup` (or the `agent_signup` tool) creates an account and API key without a login; give your human the claim link and code.
 - **Docs:** the `search_docs` tool, or `cited docs search "<question>"`, searches the public [Cited docs](https://youcited.com/docs) without a login.
 
@@ -99,9 +99,10 @@ cited register --email you@example.com --name "Your Name" --password "Secret123!
 cited agent setup             # configure every AI client found on this machine
 cited agent setup --dry-run   # preview the changes first
 cited agent setup --client cursor --yes
+cited agent setup --try       # the no-sign-in address: free and voucher audits work at once
 ```
 
-`cited agent setup` merges into your existing config (it never replaces an existing `cited` entry), backs up any file it changes, and supports `--client claude-code|claude-desktop|cursor|codex|all`, `--dry-run`, `--yes` and `--json`. The manual steps for each client follow.
+`cited agent setup` merges into your existing config (it never replaces an existing `cited` entry), backs up any file it changes, and supports `--client claude-code|claude-desktop|cursor|codex|vscode|gemini|all`, `--dry-run`, `--yes`, `--try` and `--json`. With `--try` it connects to `https://mcp.youcited.com/mcp/try`, which asks for no sign-in up front: the free audit, a voucher's audit and docs search work right away, and your client asks you to sign in only when a tool needs your account. The manual steps for each client follow.
 
 ### Claude Code
 
@@ -207,6 +208,22 @@ codex mcp login cited
 ```
 
 Or add `[mcp_servers.cited]` with `url = "https://mcp.youcited.com/mcp"` to `~/.codex/config.toml` (`cited agent setup --client codex` does this for you).
+
+### VS Code
+
+```bash
+code --add-mcp '{"name":"cited","type":"http","url":"https://mcp.youcited.com/mcp"}'
+```
+
+Or run **MCP: Add Server** from the Command Palette, choose HTTP, enter `https://mcp.youcited.com/mcp` and choose Global (`cited agent setup --client vscode` runs the command for you). Start the server from **MCP: List Servers**; your browser opens to log in when a tool needs your account.
+
+### Gemini CLI
+
+```bash
+gemini mcp add --transport http --scope user cited https://mcp.youcited.com/mcp
+```
+
+Or add `"cited": {"httpUrl": "https://mcp.youcited.com/mcp"}` under `mcpServers` in `~/.gemini/settings.json` (`cited agent setup --client gemini` does this for you). Run `/mcp auth cited` in Gemini CLI to log in.
 
 ### One set of tools everywhere
 
@@ -338,7 +355,7 @@ cited login | logout | register | status | version
 cited auth login|logout|status|token|register
 cited config set|get|show|environments
 
-cited agent setup [--client ...] [--dry-run] [--yes]  ← Connect AI clients to Cited
+cited agent setup [--client ...] [--dry-run] [--yes] [--try]  ← Connect AI clients to Cited
 cited agent signup [--name] [--email] [--free-audit] ← Account + API key for an agent (no login)
 
 cited credits buy [PACK_ID] [--one-audit] [--voucher CODE] [--no-save-card] [--link] [--yes]
