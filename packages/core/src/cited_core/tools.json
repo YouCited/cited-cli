@@ -1,7 +1,7 @@
 {
   "name": "cited",
   "title": "Cited",
-  "version": "bf84cf6d8650",
+  "version": "4b2431985ff6",
   "instructions": "Cited checks whether AI assistants (ChatGPT, Gemini, Claude, Google AI Mode) cite a website when buyers ask about what it sells, and what to change so they do. Start with account_status. free_audit needs no account. For a paid audit: agent_signup (or sign in), setup_business, draft_questions, quote_audit, then run_audit, get_audit, get_recommendations and generate_fixes. When the user gives a voucher code and a website, call run_audit with url and voucher: the voucher pays for a full audit in that one call. Purchases only return checkout links for the human to open.",
   "tools": [
     {
@@ -764,10 +764,6 @@
             "type": "boolean",
             "description": "Look harder at why other sites were cited."
           },
-          "compare_crawlers": {
-            "type": "boolean",
-            "description": "Account audits only (not with voucher). Also read the site's pages without JavaScript, the way most AI crawlers do, and add site-check rows for text, structured data, titles and headings that only appear after JavaScript runs. Free; adds about a minute."
-          },
           "confirm": {
             "type": "boolean",
             "description": "True only after the user approved the cost."
@@ -1159,7 +1155,7 @@
     {
       "name": "get_recommendations",
       "title": "Get Recommendations",
-      "description": "What to change on the site to get cited, from an audit: one item per buyer question the site loses (fewer than half of the search models cite it) and per site change, each with item_key, status (open, done, dismissed), the evidence behind it and its fix if one was made. At most one open item per question (5 on a standard audit, up to 8); the rest wait and move up when one is done or dismissed. Open items only unless include_closed. Also the price of fixes (free for each open item on a paid audit).",
+      "description": "What to change on the site to get cited, from an audit: one item per buyer question the site loses (fewer than half of the search models cite it), plus any site check that stops AI reading the site, each with item_key, status (open, done, dismissed), the evidence behind it and its fix if one was made. At most one open item per question (5 on a standard audit, up to 8); the rest wait and move up when one is done or dismissed. Open items only unless include_closed. Also the site check (the report's score and the other checks to fix, outside the items) and the price of fixes (free for each open item on a paid audit).",
       "input_schema": {
         "type": "object",
         "properties": {
@@ -1289,7 +1285,7 @@
     {
       "name": "generate_fixes",
       "title": "Generate Fixes",
-      "description": "Write the fix for recommendations: the files (schema markup, FAQ, page copy, llms.txt) and steps to put them on the site. Pass item_keys (up to 10) or all=true for every open item without a fix. Each audit includes the first fixes; beyond those each costs credits, and the call returns the price for the user to confirm (confirm=true) before spending.",
+      "description": "Write the fix for recommendations: a draft of the page section for a buyer question, or the files and steps for a site check. Pass item_keys (up to 10) or all=true for every open item without a fix: free for open items on a paid audit, otherwise credits. Or site_checks=true for one fix covering every site check that doesn't pass, for one price. A call that would spend credits returns the price for the user to confirm (confirm=true) first.",
       "input_schema": {
         "type": "object",
         "properties": {
@@ -1314,6 +1310,10 @@
           "all": {
             "type": "boolean",
             "description": "Every open item."
+          },
+          "site_checks": {
+            "type": "boolean",
+            "description": "One fix for every site check to fix (one price)."
           },
           "confirm": {
             "type": "boolean",
