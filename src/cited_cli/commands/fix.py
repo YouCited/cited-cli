@@ -79,7 +79,10 @@ def list_fixes(
 
 
 def _fix(data: dict[str, Any], console: Console) -> None:
-    console.print(f"[bold]{data.get('item')}[/bold] ({data.get('state')})")
+    kinds = {"page": "page draft", "site_check": "site check fix"}
+    kind = kinds.get(str(data.get("kind")))
+    state = f"{kind}, {data.get('state')}" if kind else data.get("state")
+    console.print(f"[bold]{data.get('item')}[/bold] ({state})")
     steps = data.get("steps")
     if isinstance(steps, dict):
         for key in ("summary", "overview", "instructions"):

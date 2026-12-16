@@ -38,10 +38,36 @@ def _list(data: dict[str, Any], console: Console) -> None:
                 item.get("risk_level") or item.get("priority") or "",
                 item.get("status"),
                 fix.get("state") or "",
+                (item.get("verdict") or "").replace("_", " "),
             ]
         )
-    render_table("Recommendations", ["item_key", "what", "priority", "status", "fix"], rows,
-                 console)
+    render_table(
+        "Recommendations",
+        ["item_key", "what", "priority", "status", "fix", "verdict"],
+        rows,
+        console,
+    )
+    waiting = (data.get("counts") or {}).get("waiting")
+    if waiting:
+        console.print(
+            f"{waiting} more waiting: one moves up when an open item is done or dismissed.",
+            markup=False,
+        )
+    for watched in data.get("watching") or []:
+        console.print(f"Watching: {watched.get('question')}", markup=False)
+        for key in ("reason", "suggested_question", "next"):
+            if watched.get(key):
+                console.print(f"  {watched[key]}", markup=False)
+    site_check = data.get("site_check") or {}
+    to_fix = site_check.get("to_fix") or []
+    if site_check:
+        console.print(
+            f"Site check: {site_check.get('score')} "
+            f"({site_check.get('passing')} of {site_check.get('total')} checks pass)",
+            markup=False,
+        )
+    for check in to_fix:
+        console.print(f"  {check.get('status')}: {check.get('label')}", markup=False)
     price = data.get("fix_price") or {}
     if price:
         console.print(
@@ -50,6 +76,8 @@ def _list(data: dict[str, Any], console: Console) -> None:
             markup=False,
         )
     console.print("Make fixes: cited fix generate ITEM_KEY... (or --all)")
+    if to_fix:
+        console.print("One fix for the site checks: cited fix generate --site-checks")
 
 
 @recommend_app.command("list")

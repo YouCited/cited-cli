@@ -404,6 +404,48 @@ def test_fix_get_saves_files(runner, cli_app, tool_calls, tmp_path):
     assert not (tmp_path / "evil.txt").exists()
 
 
+def test_recommend_list_shows_site_check_watching_and_verdicts(runner, cli_app, tool_calls):
+    _, responses = tool_calls
+    responses["get_recommendations"] = (
+        200,
+        {
+            "counts": {"open": 1, "waiting": 3},
+            "items": [
+                {"item_key": "k1", "title": "Best running shoes", "status": "open",
+                 "verdict": "not_on_site"},
+            ],
+            "watching": [
+                {"question": "Cheapest trail shoes", "reason": "Answers lean on review sites.",
+                 "suggested_question": "Trail shoes for wide feet"},
+            ],
+            "site_check": {
+                "score": 71, "passing": 9, "total": 12,
+                "to_fix": [{"check": "llms_txt", "label": "llms.txt", "status": "fail"}],
+            },
+        },
+    )
+    result = runner.invoke(cli_app, ["--env", "local", "--text", "recommend", "list"])
+    assert result.exit_code == 0, result.output
+    out = " ".join(result.output.split())
+    assert "not on site" in out
+    assert "3 more waiting" in out
+    assert "Watching: Cheapest trail shoes" in out
+    assert "Trail shoes for wide feet" in out
+    assert "Site check: 71 (9 of 12 checks pass)" in out
+    assert "fail: llms.txt" in out
+    assert "cited fix generate --site-checks" in out
+
+
+def test_fix_get_says_what_kind_of_fix_it_is(runner, cli_app, tool_calls):
+    _, responses = tool_calls
+    responses["get_fixes"] = (
+        200, {"fix_id": "f1", "kind": "page", "state": "ready", "item": "Best running shoes"}
+    )
+    result = runner.invoke(cli_app, ["--env", "local", "--text", "fix", "get", "f1"])
+    assert result.exit_code == 0, result.output
+    assert "(page draft, ready)" in result.output
+
+
 def test_signup_never_prints_the_key(runner, cli_app, tool_calls, creds):
     _, responses = tool_calls
     responses["agent_signup"] = (200, {"api_key": "cak_secret", "claim": {"code": "123456"}})
