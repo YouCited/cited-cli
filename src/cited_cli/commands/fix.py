@@ -29,11 +29,25 @@ def generate(
         list[str] | None, typer.Argument(help="Recommendation item keys (up to 10)")
     ] = None,
     all_items: Annotated[bool, typer.Option("--all", help="Every open item")] = False,
+    site_checks: Annotated[
+        bool,
+        typer.Option(
+            "--site-checks",
+            help="One fix for every site check that doesn't pass (one price for the batch)",
+        ),
+    ] = False,
     audit: AuditOpt = None,
     yes: Annotated[bool, typer.Option("--yes", "-y", help="Spend without asking")] = False,
 ) -> None:
     """Write the fix files and steps for recommendations. Asks before spending."""
-    args = clean({"item_keys": item_keys, "all": all_items, "audit_id": audit})
+    args = clean(
+        {
+            "item_keys": item_keys,
+            "all": all_items,
+            "site_checks": site_checks,
+            "audit_id": audit,
+        }
+    )
     result, out = _confirm_and_rerun(ctx, "generate_fixes", args, yes)
     print_result(result, out, human_formatter=render)
 

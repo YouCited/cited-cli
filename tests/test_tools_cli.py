@@ -110,6 +110,8 @@ def _cli(runner, cli_app, *args):
          {"item_key": "k1", "status": "done"}),
         (["fix", "generate", "k1", "k2", "--yes"], "generate_fixes",
          {"item_keys": ["k1", "k2"], "confirm": True}),
+        (["fix", "generate", "--site-checks", "--yes"], "generate_fixes",
+         {"site_checks": True, "confirm": True}),
         (["fix", "list", "--state", "ready"], "get_fixes", {"state": "ready"}),
         (["fix", "get", "f1"], "get_fixes", {"fix_id": "f1"}),
         (["fix", "done", "f1"], "update_fix", {"fix_id": "f1", "action": "done"}),

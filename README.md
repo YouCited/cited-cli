@@ -317,6 +317,7 @@ cited recommend set <item_key> dismissed
 
 # 6. Fix files, then check them live
 cited fix generate --all                    # asks before spending
+cited fix generate --site-checks            # one fix for every failing site check (1 credit)
 cited fix list
 cited fix get <fix_id> --save ./fixes       # write the files to disk
 cited fix done <fix_id>                     # after putting it on the site
@@ -377,7 +378,7 @@ cited audit schedule [--every DAYS | --off] [--email/--no-email] [--webhook URL]
 cited recommend list [--audit ID] [--run ID] [--all]
 cited recommend set ITEM_KEY open|done|dismissed
 
-cited fix generate [ITEM_KEY ...] [--all] [--yes]
+cited fix generate [ITEM_KEY ...] [--all] [--site-checks] [--yes]
 cited fix list [--state STATE]
 cited fix get FIX_ID [--save DIR]
 cited fix done|undo|verify FIX_ID
