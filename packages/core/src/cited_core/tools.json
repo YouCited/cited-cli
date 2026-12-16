@@ -1,7 +1,7 @@
 {
   "name": "cited",
   "title": "Cited",
-  "version": "4b2431985ff6",
+  "version": "f6c688db2ebc",
   "instructions": "Cited checks whether AI assistants (ChatGPT, Gemini, Claude, Google AI Mode) cite a website when buyers ask about what it sells, and what to change so they do. Start with account_status. free_audit needs no account. For a paid audit: agent_signup (or sign in), setup_business, draft_questions, quote_audit, then run_audit, get_audit, get_recommendations and generate_fixes. When the user gives a voucher code and a website, call run_audit with url and voucher: the voucher pays for a full audit in that one call. Purchases only return checkout links for the human to open.",
   "tools": [
     {
@@ -1200,14 +1200,22 @@
           },
           "counts": {
             "type": "object",
-            "description": "How many items are open, done, dismissed, with a fix."
+            "description": "How many items are open, done, dismissed, with a fix, and waiting behind the open ones."
           },
           "items": {
             "type": "array",
-            "description": "The recommendations: item_key, title, why it matters, what to do, status, and its fix when one exists."
+            "description": "The recommendations: item_key, title, why it matters, what to do, status, its fix when one exists, and once a later audit has judged a done item, its verdict (working, not_on_site or no_gain) with a note."
           },
           "fix_price": {
             "description": "What generating fixes costs, and how many are still included."
+          },
+          "site_check": {
+            "type": "object",
+            "description": "The site check, apart from the items: its score, how many checks pass, and the checks to fix."
+          },
+          "watching": {
+            "type": "array",
+            "description": "Questions where two changes moved nothing: why each is stuck, a better question to target, and when new advice will come."
           },
           "next_step": {
             "description": "What to do next, in words, with the tool to call."
@@ -1339,6 +1347,16 @@
             "type": "array",
             "description": "Fixes being written, each with its fix_id."
           },
+          "fix_id": {
+            "description": "With site_checks: the one fix being written for the site checks."
+          },
+          "checks": {
+            "type": "array",
+            "description": "With site_checks: the checks that fix covers."
+          },
+          "credits_charged": {
+            "description": "With site_checks: the credits spent on it."
+          },
           "message": {
             "description": "What happened or what to ask the user, in words."
           },
@@ -1405,6 +1423,9 @@
           },
           "fix_id": {
             "description": "The fix."
+          },
+          "kind": {
+            "description": "With fix_id: page (a draft of the page section for a buyer question) or site_check (files that answer site checks)."
           },
           "state": {
             "description": "writing, ready, done (applied by the user), verified or failed."
