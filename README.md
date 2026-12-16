@@ -367,7 +367,7 @@ cited business brief [-b ID]
 cited audit free URL [--focus TEXT] [--token TOKEN] [--wait/--no-wait]
 cited audit questions [-q ...] [--regenerate] [--add] [--count N] [--focus TEXT] [--job ID]
 cited audit quote [-m MODEL ...]
-cited audit run [-m MODEL ...] [--engine ...] [--country CC] [--deep] [--compare-crawlers] [--yes]
+cited audit run [-m MODEL ...] [--engine ...] [--country CC] [--deep] [--yes]
 cited audit run --site URL --voucher CODE [--focus TEXT] [--yes]
 cited audit get [AUDIT_ID] [--question N] [--answers] [--wait] [--limit N]
 cited audit check TOKEN [--voucher CODE] [--wait]   # a voucher or free audit, no login
