@@ -162,6 +162,49 @@ def test_spending_without_yes_in_json_mode_only_quotes(runner, cli_app, tool_cal
     assert calls == [("run_audit", {})]
 
 
+def test_audit_run_yes_sends_the_spend_limit(runner, cli_app, tool_calls):
+    calls, _ = tool_calls
+    assert _cli(runner, cli_app, "audit", "run", "--yes", "--max-credits", "12").exit_code == 0
+    assert calls == [("run_audit", {"confirm": True, "max_credits": 12})]
+
+
+def test_audit_run_confirms_at_the_price_shown(runner, cli_app, tool_calls, monkeypatch):
+    """Saying yes to 10 credits sends max_credits=10, so a price change charges nothing."""
+    monkeypatch.setattr("cited_cli.utils.interactive.is_interactive", lambda: True)
+    calls, responses = tool_calls
+    responses["run_audit"] = (
+        200,
+        lambda seen: {"status": "running", "audit_id": "a1"}
+        if seen[-1][1].get("confirm")
+        else {"confirmation_required": True, "credits": 10, "message": "This audit spends 10"},
+    )
+    result = runner.invoke(cli_app, ["--env", "local", "--text", "audit", "run"], input="y\n")
+    assert result.exit_code == 0, result.output
+    assert calls == [("run_audit", {}), ("run_audit", {"confirm": True, "max_credits": 10})]
+
+    calls.clear()
+    result = runner.invoke(
+        cli_app, ["--env", "local", "--text", "audit", "run", "--max-credits", "8"], input="y\n"
+    )
+    assert result.exit_code == 0, result.output
+    assert calls[-1] == ("run_audit", {"confirm": True, "max_credits": 8})
+
+    calls.clear()
+    result = runner.invoke(cli_app, ["--env", "local", "--text", "audit", "run"], input="n\n")
+    assert result.exit_code == 1
+    assert calls == [("run_audit", {})]
+
+
+def test_a_spend_limit_is_not_for_a_voucher_audit(runner, cli_app, tool_calls):
+    calls, _ = tool_calls
+    result = _cli(
+        runner, cli_app, "audit", "run", "--site", "acme.com", "--voucher", "CITED-AAAA",
+        "--max-credits", "10",
+    )
+    assert result.exit_code == 2
+    assert calls == []
+
+
 def test_credits_buy_quotes_the_saved_card_in_json_mode(runner, cli_app, tool_calls):
     calls, responses = tool_calls
     responses["buy_credits"] = (

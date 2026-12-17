@@ -263,9 +263,20 @@ def quote(
 
 
 def _confirm_and_rerun(
-    ctx: typer.Context, name: str, args: dict[str, Any], yes: bool
+    ctx: typer.Context,
+    name: str,
+    args: dict[str, Any],
+    yes: bool,
+    *,
+    price_limit: bool = False,
 ) -> tuple[dict[str, Any], OutputContext]:
-    """Spending tools return a price first; ask, then call again with confirm."""
+    """Spending tools return a price first; ask, then call again with confirm.
+
+    With ``price_limit`` the confirming call carries ``max_credits``, the price
+    the person was shown, so the audit can't cost more than they said yes to:
+    if the price has changed since, nothing is charged and the new price comes
+    back. A ``max_credits`` already in ``args`` (--max-credits) is kept.
+    """
     if yes:
         return call(ctx, name, {**args, "confirm": True})
     result, out = call(ctx, name, args)
@@ -276,7 +287,12 @@ def _confirm_and_rerun(
         return result, out
     out.console.print(as_commands(str(result.get("message") or "")), markup=False)
     typer.confirm("Go ahead?", abort=True)
-    return call(ctx, name, {**args, "confirm": True})
+    confirmed = {**args, "confirm": True}
+    shown = result.get("credits")
+    if price_limit and isinstance(shown, int) and not isinstance(shown, bool):
+        limit = confirmed.get("max_credits")
+        confirmed["max_credits"] = min(shown, limit) if isinstance(limit, int) else shown
+    return call(ctx, name, confirmed)
 
 
 def _voucher(data: dict[str, Any], console: Console) -> None:
@@ -369,13 +385,29 @@ def run_audit(
             help="With --voucher: what the questions are about, e.g. 'uniform rentals'",
         ),
     ] = None,
+    max_credits: Annotated[
+        int | None,
+        typer.Option(
+            "--max-credits",
+            min=0,
+            help="The most credits this audit may spend; if it costs more, nothing is charged",
+        ),
+    ] = None,
     yes: Annotated[bool, typer.Option("--yes", "-y", help="Spend without asking")] = False,
 ) -> None:
     """Run a paid audit of the question set. Asks before spending unless --yes.
 
+    The audit never costs more than the price you said yes to. With --yes
+    nothing is shown first, so set the limit yourself with --max-credits: if
+    the audit costs more, nothing is charged and the price comes back.
+
     With --site and --voucher the voucher pays for a full audit of that website
     in one step, with or without an account; --focus steers its questions.
     """
+    if max_credits is not None and (voucher or site):
+        raise typer.BadParameter(
+            "--max-credits is for an audit your credits pay for; a voucher pays for its own"
+        )
     if focus and not voucher:
         raise typer.BadParameter(
             "--focus goes with --site and --voucher. To steer your own question set, "
@@ -397,9 +429,10 @@ def run_audit(
             "engines": engine,
             "country": country,
             "deep_recommendations": deep,
+            "max_credits": max_credits,
         }
     )
-    result, out = _confirm_and_rerun(ctx, "run_audit", args, yes)
+    result, out = _confirm_and_rerun(ctx, "run_audit", args, yes, price_limit=True)
     print_result(result, out, human_formatter=render)
 
 
