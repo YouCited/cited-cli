@@ -3,7 +3,20 @@
   "mcpServers": {
     "cited": {
       "type": "streamable-http",
-      "url": "https://mcp.youcited.com/mcp/chatgpt"
+      "url": "https://mcp.youcited.com/mcp/chatgpt",
+      "extensions": {
+        "com.openai": {
+          "auth": {
+            "type": "mixed",
+            "authorizationUrl": "https://mcp.youcited.com/oauth/authorize",
+            "tokenUrl": "https://mcp.youcited.com/oauth/token",
+            "registrationUrl": "https://mcp.youcited.com/oauth/register",
+            "client": {
+              "mode": "dcr"
+            }
+          }
+        }
+      }
     }
   }
 }
