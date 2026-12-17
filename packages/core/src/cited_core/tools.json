@@ -1,7 +1,7 @@
 {
   "name": "cited",
   "title": "Cited",
-  "version": "f6c688db2ebc",
+  "version": "e3cd2939a626",
   "instructions": "Cited checks whether AI assistants (ChatGPT, Gemini, Claude, Google AI Mode) cite a website when buyers ask about what it sells, and what to change so they do. Start with account_status. free_audit needs no account. For a paid audit: agent_signup (or sign in), setup_business, draft_questions, quote_audit, then run_audit, get_audit, get_recommendations and generate_fixes. When the user gives a voucher code and a website, call run_audit with url and voucher: the voucher pays for a full audit in that one call. Purchases only return checkout links for the human to open.",
   "tools": [
     {
@@ -767,6 +767,11 @@
           "confirm": {
             "type": "boolean",
             "description": "True only after the user approved the cost."
+          },
+          "max_credits": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "With confirm: the credits the user approved (from the confirmation). If the audit now costs more, nothing is charged and the new price comes back to approve."
           }
         }
       },
