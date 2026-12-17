@@ -264,7 +264,7 @@ It chains the tools: `setup_business` → `draft_questions` → `quote_audit`, t
 
 ### Pricing: pay-as-you-go credits
 
-No plans or tiers: every command and tool works on every account, and work is paid with credits (1 credit = $1). `cited audit quote` shows what an audit costs, and `cited status` shows the balance and prices. `cited credits buy PACK_ID` charges the card saved on the account after you confirm (`--yes` skips the question, `--link` asks for a link instead); with no saved card it prints a checkout link for a person to open, and nothing is bought until the balance changes. `cited audit run` and `cited fix generate` show the price and ask before spending (`--yes` skips the question).
+No plans or tiers: every command and tool works on every account, and work is paid with credits (1 credit = $1). `cited audit quote` shows what an audit costs, and `cited status` shows the balance and prices. `cited credits buy PACK_ID` charges the card saved on the account after you confirm (`--yes` skips the question, `--link` asks for a link instead); with no saved card it prints a checkout link for a person to open, and nothing is bought until the balance changes. `cited audit run` and `cited fix generate` show the price and ask before spending (`--yes` skips the question). An audit never costs more than the price you said yes to: if the price changed in between, nothing is charged and the new price comes back. With `--yes` no price is shown first, so add `--max-credits N` to set the limit yourself.
 
 ---
 
@@ -368,7 +368,7 @@ cited business brief [-b ID]
 cited audit free URL [--focus TEXT] [--token TOKEN] [--wait/--no-wait]
 cited audit questions [-q ...] [--regenerate] [--add] [--count N] [--focus TEXT] [--job ID]
 cited audit quote [-m MODEL ...]
-cited audit run [-m MODEL ...] [--engine ...] [--country CC] [--deep] [--yes]
+cited audit run [-m MODEL ...] [--engine ...] [--country CC] [--deep] [--max-credits N] [--yes]
 cited audit run --site URL --voucher CODE [--focus TEXT] [--yes]
 cited audit get [AUDIT_ID] [--question N] [--answers] [--wait] [--limit N]
 cited audit check TOKEN [--voucher CODE] [--wait]   # a voucher or free audit, no login
