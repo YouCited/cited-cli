@@ -134,6 +134,7 @@ When the backend adds a tool:
 - **Config module** is named `config_cmd.py` (not `config.py`) to avoid shadowing stdlib
 - **Tests** use `typer.testing.CliRunner` (fixtures `runner`, `cli_app` and `creds` in `conftest.py`), `respx` for HTTP mocking, and `monkeypatch` to redirect `CONFIG_DIR`/`CONFIG_FILE`/`CREDENTIALS_FILE` to `tmp_path`
 - **User config** lives at `~/.cited/config.toml`
+- **Docs that belong with the code** (plans, specs, reviews, decisions, runbooks) go in this repo as Markdown, dated plans in `docs/plans/YYYY-MM-DD-<topic>.md`; Claude Docs are only for pieces read outside the repo. Backend-wide plans and reviews live in YouCited/cited `docs/` (index in its `docs/README.md`).
 - **Version** single source of truth is `packages/core/src/cited_core/__init__.py`. The CLI and MCP packages import it via `from cited_core import __version__`. The `version =` field in all three `pyproject.toml` files must also be bumped (`scripts/bump_version.py` handles this).
 
 ## Releasing & Deployment
