@@ -11,6 +11,7 @@ import os
 import shutil
 import sys
 from pathlib import Path
+from urllib.parse import urlsplit
 
 import httpx
 import pytest
@@ -179,3 +180,25 @@ def test_hosted_mcp_serves_the_plugin_skills(agent_key):
 
     read = _hosted_mcp(agent_key, "resources/read", {"uri": served["geo-audit"]["uri"]})
     assert read["contents"][0]["text"].encode("utf-8") == local["geo-audit"]
+
+
+def test_chatgpt_package_sign_in_settings_match_the_server():
+    """OpenAI reads the sign-in endpoints from the package (chatgpt-plugin/mcp.json),
+    not from discovery, so they must be the server's own."""
+    package = Path(__file__).resolve().parents[2] / "chatgpt-plugin" / "mcp.json"
+    server = json.loads(package.read_text())["mcpServers"]["cited"]
+    auth = server["extensions"]["com.openai"]["auth"]
+    url = urlsplit(server["url"])
+
+    resource = httpx.get(
+        f"{url.scheme}://{url.netloc}/.well-known/oauth-protected-resource{url.path}",
+        timeout=30,
+    ).json()
+    assert resource["resource"] == server["url"]
+    (issuer,) = resource["authorization_servers"]
+    published = httpx.get(f"{issuer}/.well-known/oauth-authorization-server", timeout=30).json()
+
+    assert auth["authorizationUrl"] == published["authorization_endpoint"]
+    assert auth["tokenUrl"] == published["token_endpoint"]
+    assert auth["registrationUrl"] == published["registration_endpoint"]
+    assert auth["client"]["mode"] == "dcr"

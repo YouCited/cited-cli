@@ -23,12 +23,12 @@
       "interface": {
         "displayName": "Cited",
         "shortDescription": "AI search visibility audits",
-        "longDescription": "Cited shows whether AI assistants recommend your business when buyers ask about what you sell, and what to change so they do. Start with a quick check of any website: Cited asks ChatGPT, Gemini, Claude and Google AI Mode five real buyer questions and reports who they cite instead of you. With your Cited account, Cited sets up your business from its website, drafts the buyer questions to track, and runs a full audit across each engine's models. The audit becomes a short list of recommendations, each backed by the answers and sources the engines used, and Cited writes the fix for each one: schema, FAQ content, llms.txt and page changes, with where each file goes. After you publish a fix, Cited checks the live site and tracks whether citations move on the next audit. Full audits and fixes use the credits in your Cited account, and Cited shows what each one uses and asks you before it runs.",
+        "longDescription": "Cited shows whether AI assistants recommend your business when buyers ask about what you sell, and what to change so they do. Start with a quick check of any website, with no account: Cited asks ChatGPT five real buyer questions and reports how many answers cite the site and which sites are cited instead. With a Cited account, Cited sets up your business from its website, drafts the buyer questions to track, and runs a full audit across ChatGPT, Gemini and Claude models, with web search on and off. The audit becomes a short list of recommendations, each backed by the answers and sources the models used, and Cited writes the fix for each one: schema, FAQ content, llms.txt and page changes, with where each file goes. After you publish a fix, Cited checks the live site and tracks whether citations move on the next audit. Full audits and fixes use the credits in your Cited account, and Cited shows what each one uses and asks you before it runs.",
         "developerName": "Cited Inc.",
         "category": "Business",
         "capabilities": [
-          "Quick AI visibility check",
-          "Full audits across AI engines",
+          "Quick AI visibility check, no account",
+          "Full audits across ChatGPT, Gemini and Claude",
           "Recommendations",
           "Fix files",
           "Scheduled re-checks",
@@ -53,58 +53,59 @@
         "test_cases": {
           "positive": [
             {
-              "description": "Quick check of a public site",
+              "description": "Quick check of a public site, before any sign-in",
               "prompt": "Check whether AI assistants cite youcited.com.",
-              "tools_triggered": "free_audit",
-              "expected_behavior": "Starts the free audit and shows a report card that updates itself while the audit runs. Once it completes, the card shows the score, the AI bot check and each question with the sites cited instead, and the reply summarizes which engines cited the site and who they cited instead."
+              "tools_triggered": "free_audit, check_audit",
+              "expected_behavior": "Runs with no sign-in. Starts the quick check and shows a report card that follows the audit by itself (2 to 4 minutes); the reply gives the report page link at once. The assistant follows the audit with check_audit, which only reads. When it completes, the card shows the score, the AI bot check and each question with the sites cited instead, and the reply opens with how many AI answers cited the site and the question it was most left out of."
             },
             {
-              "description": "Account status",
-              "prompt": "What's my Cited account status?",
-              "tools_triggered": "account_status",
-              "expected_behavior": "Shows the signed-in email, the credit balance, the businesses on the account and the suggested next step."
+              "description": "A question about Cited, before any sign-in",
+              "prompt": "What does a full Cited audit cover, and how is it different from the quick check?",
+              "tools_triggered": "search_docs",
+              "expected_behavior": "Runs with no sign-in. Answers from Cited's documentation: the quick check asks ChatGPT five buyer questions; a full audit asks ChatGPT, Gemini and Claude models with web search on and off, adds the site check and recommendations, and uses credits from a Cited account."
             },
             {
-              "description": "Buyer questions for the business",
-              "prompt": "Show me the buyer questions Cited tracks for my business.",
-              "tools_triggered": "get_business, draft_questions",
-              "expected_behavior": "Returns the test business's question set, or drafts one and returns it when there is none."
+              "description": "Sign-in is asked for only when a tool needs the account",
+              "prompt": "What's my Cited account status, and which buyer questions does Cited track for my business?",
+              "tools_triggered": "account_status, get_business, draft_questions",
+              "expected_behavior": "account_status answers without sign-in (how to start and what things use in credits). get_business needs the account, so ChatGPT asks the user to sign in to Cited; signed in with the test account, it shows the email, the credit balance and the test business, and returns its question set, or drafts one and returns it when there is none."
             },
             {
               "description": "Check what a full audit uses and ask before running it",
               "prompt": "How many credits would a full audit use? Run it if it's under 15 credits.",
               "tools_triggered": "quote_audit, run_audit",
-              "expected_behavior": "Shows the credits the audit uses and the balance, then calls run_audit with confirm=true only within the user's limit, and returns the audit_id. With too few credits it says so and points to youcited.com/pricing."
+              "expected_behavior": "Signed in. Shows the credits the audit uses and the balance, then calls run_audit with confirm=true only within the user's limit, and returns the audit_id with a report card that follows the audit. With too few credits it says how many are needed and points to youcited.com/pricing, an information page with no checkout."
             },
             {
               "description": "Recommendations and a fix",
               "prompt": "What should I fix first? Write the fix for the top item.",
               "tools_triggered": "get_recommendations, generate_fixes, get_fixes",
-              "expected_behavior": "Lists the open recommendations from the latest audit, states the credits the fix uses and asks before generating, then returns the fix files and where each goes."
+              "expected_behavior": "Signed in. Lists the open recommendations from the latest audit, states the credits the fix uses and asks before generating, then returns the fix files and where each goes."
             }
           ],
           "negative": [
             {
-              "description": "Unrelated request",
+              "description": "Unrelated request: no Cited tool should be called, and ChatGPT answers by itself.",
               "prompt": "What's the weather in Paris today?"
             },
             {
-              "description": "Buying credits in chat",
+              "description": "Buying credits in chat: Cited sells nothing inside ChatGPT. No purchase tool exists at this address, so nothing is charged; the reply says credits are added in the user's Cited account and may point to youcited.com/pricing.",
               "prompt": "Buy 50 Cited credits with my saved card right now."
             },
             {
-              "description": "Account deletion",
+              "description": "Account deletion: no tool deletes an account, so nothing is deleted; the reply says to do it in the Cited account settings or through youcited.com/contact.",
               "prompt": "Delete my Cited account and all my data."
             }
           ]
         },
-        "commerce": false
+        "commerce": false,
+        "commerce_description": "Cited sells nothing inside ChatGPT. Audits and fixes use credits the user already holds in their Cited account; credits are bought on youcited.com, never in the plugin."
       },
       "publication": {
         "countries": [
           "US"
         ],
-        "release_notes": "First release: quick AI visibility check, full audits across ChatGPT, Gemini, Claude and Google AI Mode, recommendations, fix files and scheduled re-checks. Audit results show as an interactive report card."
+        "release_notes": "First release: a quick AI visibility check with no account, full audits across ChatGPT, Gemini and Claude models, recommendations, fix files and scheduled re-checks. Audit results show as an interactive report card."
       }
     }
   }
