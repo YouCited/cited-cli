@@ -1,7 +1,7 @@
 {
   "name": "cited",
   "title": "Cited",
-  "version": "e3cd2939a626",
+  "version": "4531c0301559",
   "instructions": "Cited checks whether AI assistants (ChatGPT, Gemini, Claude, Google AI Mode) cite a website when buyers ask about what it sells, and what to change so they do. Start with account_status. free_audit needs no account. For a paid audit: agent_signup (or sign in), setup_business, draft_questions, quote_audit, then run_audit, get_audit, get_recommendations and generate_fixes. When the user gives a voucher code and a website, call run_audit with url and voucher: the voucher pays for a full audit in that one call. Purchases only return checkout links for the human to open.",
   "tools": [
     {
@@ -49,6 +49,9 @@
           },
           "executive_summary": {
             "description": "A headline, the main points and the next step."
+          },
+          "finding": {
+            "description": "The result in two sentences (text): how many AI answers cited the site, and the question it was most left out of."
           },
           "site_check": {
             "description": "Whether AI bots can reach the site, and other checks of it."
@@ -890,6 +893,9 @@
           "summary": {
             "description": "The executive summary: a headline, the main points and the next step."
           },
+          "finding": {
+            "description": "The result in two sentences (text): how many AI answers cited the site, and the question it was most left out of."
+          },
           "scores": {
             "description": "The overall 0-100 score and band, and one score per engine and per model with its parts (cited, visibility, share of voice)."
           },
@@ -984,6 +990,9 @@
           "executive_summary": {
             "description": "A headline, the main points and the next step."
           },
+          "finding": {
+            "description": "The result in two sentences (text): how many AI answers cited the site, and the question it was most left out of."
+          },
           "site_check": {
             "description": "Whether AI bots can reach the site, and the site checks still to fix."
           },
@@ -1056,13 +1065,23 @@
         "type": "object",
         "properties": {
           "current": {
-            "description": "The newer audit and its overall score."
+            "description": "The newer audit: score is its report's overall score, matched_score its score on the answers both audits have."
           },
           "baseline": {
-            "description": "The earlier audit it is compared with, and its overall score."
+            "description": "The earlier audit it is compared with, with the same two scores."
           },
           "overall_change": {
-            "description": "How far the overall score moved."
+            "description": "How far the overall score moved on the answers both audits have (matched_score to matched_score). Null when they share none."
+          },
+          "coverage": {
+            "description": "How many answers each audit has, how many were matched (same question, model, route, market and search setting) and how many were left out."
+          },
+          "coverage_note": {
+            "description": "What was left out of the comparison, in a sentence to pass on. Null when every answer was compared."
+          },
+          "conclusive": {
+            "type": "boolean",
+            "description": "False when the audits share no answer: report no change, say why."
           },
           "engines": {
             "type": "array",
@@ -1433,7 +1452,10 @@
             "description": "With fix_id: page (a draft of the page section for a buyer question) or site_check (files that answer site checks)."
           },
           "state": {
-            "description": "writing, ready, done (applied by the user), verified or failed."
+            "description": "writing, ready, done (applied by the user), verified, working (a later audit shows a citation gain) or failed."
+          },
+          "working_evidence": {
+            "description": "With fix_id, for a working fix: the question, how many of the AI models that answered it in both audits cited the site before and after, and a sentence (note) to pass on."
           },
           "item": {
             "description": "The recommendation or question the fix is for."
