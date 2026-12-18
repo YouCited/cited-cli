@@ -22,7 +22,7 @@ def signup(
         str | None, typer.Option("--name", help="The agent's name, shown to the person")
     ] = None,
     email: Annotated[
-        str | None, typer.Option("--email", help="Email the claim link to the person")
+        str | None, typer.Option("--email", help="Email the take-over link to the person")
     ] = None,
     free_audit: Annotated[
         str | None,
@@ -35,7 +35,7 @@ def signup(
     """Create a Cited account for an AI agent, without a login.
 
     The API key is saved on this machine (never printed). Give the person the
-    claim link and code so they can keep the account.
+    link and code: with them they take over the business, with its audits.
     """
     run(
         ctx,

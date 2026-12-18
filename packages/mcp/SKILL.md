@@ -12,7 +12,7 @@ Cited checks whether ChatGPT, Gemini, Claude and Google AI Mode cite a website w
 Call `account_status` first. It works without signing in and returns the prices and the next step.
 
 - No account yet: `free_audit` with the website gives a free 5-question check. Call it again with `report_token` about every 30 seconds until `status` is `completed` (2-4 minutes).
-- To go further, `agent_signup` makes an account for your human (show them the claim link and 6-digit code), or `login` signs in with their Cited account.
+- To go further, `agent_signup` makes an account for your human (show them the link and 6-digit code with which they take over the business), or `login` signs in with their Cited account.
 
 ## Workflow
 

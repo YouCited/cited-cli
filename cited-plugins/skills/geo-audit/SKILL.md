@@ -19,7 +19,7 @@ Call `account_status` first. It says who is signed in, the credit balance, the b
 
 ## Paid audit
 
-1. **Account**: if `account_status` shows no sign-in, call `agent_signup` (optionally with the user's `owner_email`, and with `free_audit_token` set to the report_token of a free audit you already ran, so that business and report come along). Show the user the claim link and 6-digit code it returns. The cited CLI and cited-mcp store the key for you.
+1. **Account**: if `account_status` shows no sign-in, call `agent_signup` (optionally with the user's `owner_email`, and with `free_audit_token` set to the report_token of a free audit you already ran, so that business and report come along). Show the user the link and 6-digit code it returns: with them the user takes over the business and its audits in their own account. The cited CLI and cited-mcp store the key for you.
 2. **Business**: `setup_business` with `website` (see the `business-setup` skill).
 3. **Questions**: `draft_questions`. It starts drafting and returns `job_id`; call it again with `job_id` until the set is ready. Review the questions with the user and pass `questions=[...]` to replace them with the user's edits.
 4. **Price**: `quote_audit` shows the credits, the balance and the available models.
@@ -34,7 +34,7 @@ Recommendations are written automatically after a paid audit. Continue with the 
 When the user gives a voucher code and a website, call `run_audit` with `url` and `voucher`. That one call runs a full audit the voucher pays for: no `setup_business`, `draft_questions` or `confirm`.
 
 - Signed in: the result has `audit_id`. Poll `get_audit` as in step 7. Credits left over stay in the account.
-- Not signed in: the result has `share_url` (the report page) and `account.claim_url` with `account.claim_code`. Give the user all three, then call `check_audit` with the result's `report_token` and the `voucher` until `status` is `"completed"`. That call only reads, so it needs no new approval and never charges. The recommendations are written about a minute after the report, and `check_audit` keeps answering "still running" until they are in, so its finished result has the report and the recommendations together. Call `run_audit` once per audit: never call it again to check, or to get the recommendations.
+- Not signed in: the result has `share_url` (the report page) and `account.claim_url` with `account.claim_code` (the link and code that move the business and audit into their account). Give the user all three, then call `check_audit` with the result's `report_token` and the `voucher` until `status` is `"completed"`. That call only reads, so it needs no new approval and never charges. The recommendations are written about a minute after the report, and `check_audit` keeps answering "still running" until they are in, so its finished result has the report and the recommendations together. Call `run_audit` once per audit: never call it again to check, or to get the recommendations.
 - `confirmation_required` means the voucher was redeemed into the account earlier, so the audit spends the balance: ask the user, then repeat with `confirm=true`.
 - An error means the voucher can't pay for the audit. Tell the user why. Do not run `free_audit` in its place unless they ask.
 

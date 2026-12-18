@@ -341,7 +341,8 @@ def _voucher(data: dict[str, Any], console: Console) -> None:
         until = f" before {account['expires_at']}" if account.get("expires_at") else ""
         console.print(
             f"Keep this audit: open {account['claim_url']}{until}, sign in or create a "
-            f"free account, and enter the code {account.get('claim_code')}.",
+            f"free account, and enter the code {account.get('claim_code')}: the "
+            "business and its audit move into your account.",
             markup=False,
         )
     if data.get("status") != "completed" or isinstance(data.get("next_step"), str):

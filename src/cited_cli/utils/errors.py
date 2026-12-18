@@ -32,8 +32,8 @@ _NEXT_STEPS: dict[str, str] = {
         "switch to production with: cited config set environment prod"
     ),
     "claim_required": (
-        "This agent account is unclaimed. Ask the person to open the claim link "
-        "from `cited agent signup` and enter the code."
+        "The person has not taken this agent account over yet. Ask them to open "
+        "the link from `cited agent signup` and enter the code."
     ),
 }
 
@@ -62,7 +62,7 @@ def handle_api_error(error: CitedAPIError, json_mode: bool = False) -> None:
                 f"  Credits needed: {detail['credits_needed']}  "
                 f"Balance: {detail.get('balance', '?')}"
             )
-        for key, label in (("buy_url", "Buy credits"), ("claim_url", "Claim the account")):
+        for key, label in (("buy_url", "Buy credits"), ("claim_url", "Take it over")):
             if detail.get(key):
                 err_console.print(f"  {label}: {detail[key]}")
         hint = _NEXT_STEPS.get(error.error_code or "")
