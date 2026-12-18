@@ -141,7 +141,7 @@ Start with `account_status`: it says who is signed in, the credit balance, the b
 | Tool | What it does | Login |
 |------|--------------|-------|
 | `free_audit` | Free check of how AI answers 5 buyer questions about a site (`focus` steers them); poll with `report_token` | no |
-| `agent_signup` | Create an account for your human without a login; the key is saved locally, the claim link and code are returned | no |
+| `agent_signup` | Create an account for your human without a login; the key is saved locally, the take-over link and code are returned | no |
 | `account_status` | Who is signed in, balance, businesses, prices, next step | no |
 | `search_docs` | Search the Cited docs, or read one with `path` | no |
 | `buy_credits` | Buy a credit pack (charges a saved card after the user confirms, else a checkout link), a link for one audit, or redeem a voucher | yes |
@@ -177,7 +177,7 @@ No plans or subscriptions. 1 credit = $1; `account_status` and `quote_audit` sho
 
 ## Agent signup and keys
 
-`agent_signup` makes an unclaimed account for an AI agent. The API key is saved on this machine (the OS keychain, or `~/.cited/credentials.json`) and used for every call; it is never shown to the model. Give your human the claim link and 6-digit code so they keep the account. `logout` forgets the key.
+`agent_signup` makes a temporary account for an AI agent. The API key is saved on this machine (the OS keychain, or `~/.cited/credentials.json`) and used for every call; it is never shown to the model. Give your human the link and 6-digit code: with them they take over the business and its audits. `logout` forgets the key.
 
 ## Environment Variables
 
