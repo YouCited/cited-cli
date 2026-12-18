@@ -1,7 +1,7 @@
 {
   "name": "cited",
   "title": "Cited",
-  "version": "acfd30d27820",
+  "version": "467705e383af",
   "instructions": "Cited checks whether AI assistants (ChatGPT, Gemini, Claude, Google AI Mode) cite a website when buyers ask about what it sells, and what to change so they do. Start with account_status. free_audit needs no account. For a paid audit: agent_signup (or sign in), setup_business, draft_questions, quote_audit, then run_audit, get_audit, get_recommendations and generate_fixes. When the user gives a voucher code and a website, call run_audit with url and voucher: the voucher pays for a full audit in that one call. Never buy credits without the user's yes. With a card saved on the account, buy_credits first returns the price and the card, and charges that card only when called again with confirm=true after the user agrees; with no saved card it returns a checkout link for the human to open.",
   "tools": [
     {
@@ -107,7 +107,7 @@
     {
       "name": "agent_signup",
       "title": "Create Account For Your Human",
-      "description": "Create a Cited account for your human without a login. Returns an API key (shown once), and a link and 6-digit code with which the human takes over the business you set up. Until then the account can add 1 business and run 1 audit (paid with a one-audit checkout link) and is deleted after 7 days. Pass owner_email to email them the link. Pass free_audit_token (the report_token of a finished free_audit) to bring that business and report into the new account. Not needed when already signed in.",
+      "description": "Create a Cited account for your human without a login. Returns an API key (shown once), and a link and 6-digit code with which the human takes over the business you set up. Until then the account can add 1 business and run 1 audit (paid with a one-audit checkout link) and is deleted after 7 days unless it still holds paid credits. Pass owner_email to email them the link. Pass free_audit_token (the report_token of a finished free_audit) to bring that business and report into the new account. Not needed when already signed in.",
       "input_schema": {
         "type": "object",
         "properties": {
