@@ -159,7 +159,7 @@ Start with `account_status`: it says who is signed in, the credit balance, the b
 | `update_recommendation` | Mark an item done or dismissed, or open it again | yes |
 | `generate_fixes` | Write fix files and steps for items (or all); asks before spending | yes |
 | `get_fixes` | List fixes, or one fix's files, targets and steps | yes |
-| `update_fix` | `done`, `undo`, or `verify` the fix on the live site | yes |
+| `update_fix` | `done`, `undo`, or `verify` the fix on the live site; `retry_missing` makes a partial fix's missing items again, free | yes |
 | `login` | Browser sign-in that stores a session on this machine (local server only) | no |
 | `logout` | Forget the session or saved agent key (local server only) | no |
 

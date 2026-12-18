@@ -250,7 +250,7 @@ The tools are defined once, in the Cited API. The hosted server at `mcp.youcited
 | `update_recommendation` | `cited recommend set` | Mark an item done or dismissed, or open it again |
 | `generate_fixes` | `cited fix generate` | Write fix files and steps (asks before spending) |
 | `get_fixes` | `cited fix list` / `get` | Fixes, their files, targets and steps |
-| `update_fix` | `cited fix done` / `undo` / `verify` | Track a fix and re-check the live site |
+| `update_fix` | `cited fix done` / `undo` / `verify` / `retry` | Track a fix, re-check the live site, and make a partial fix's missing items again (free) |
 
 `cited-mcp` adds local `login` and `logout` tools. `cited tools list` prints the live list and `cited tools call NAME '{...}'` calls any tool with JSON arguments. See [`packages/mcp/README.md`](packages/mcp/README.md) for the MCP server's details.
 
@@ -264,7 +264,7 @@ It chains the tools: `setup_business` → `draft_questions` → `quote_audit`, t
 
 ### Pricing: pay-as-you-go credits
 
-No plans or tiers: every command and tool works on every account, and work is paid with credits (1 credit = $1). `cited audit quote` shows what an audit costs, and `cited status` shows the balance and prices. `cited credits buy PACK_ID` charges the card saved on the account after you confirm (`--yes` skips the question, `--link` asks for a link instead); with no saved card it prints a checkout link for a person to open, and nothing is bought until the balance changes. `cited audit run` and `cited fix generate` show the price and ask before spending (`--yes` skips the question). An audit never costs more than the price you said yes to: if the price changed in between, nothing is charged and the new price comes back. With `--yes` no price is shown first, so add `--max-credits N` to set the limit yourself.
+No plans or tiers: every command and tool works on every account, and work is paid with credits (1 credit = $1). `cited audit quote` shows what an audit costs, and `cited status` shows the balance and prices. `cited credits buy PACK_ID` charges the card saved on the account after you confirm (`--yes` skips the question, `--link` asks for a link instead); with no saved card it prints a checkout link for a person to open, and nothing is bought until the balance changes. `cited audit run` and `cited fix generate` show the price and ask before spending (`--yes` skips the question). An audit never costs more than the price you said yes to: if the price changed in between, nothing is charged and the new price comes back. With `--yes` no price is shown first, so add `--max-credits N` to set the limit yourself. `cited fix generate` lists each fix with its price, and a yes covers exactly those fixes at that price: the quote's price and approval code go with the confirming call, so a list that changed in between is shown again instead of charged. `--yes` accepts the quote as it stands (`--max-credits N` caps it). In `--json` mode the quote is the result; confirm that same quote with `--max-credits N --approval CODE`.
 
 ---
 
@@ -316,12 +316,14 @@ cited recommend list
 cited recommend set <item_key> dismissed
 
 # 6. Fix files, then check them live
-cited fix generate --all                    # asks before spending
+cited fix generate --all                    # lists each fix and its price, asks before spending
+cited fix generate ITEM_KEY --regenerate    # a new fix for an item that already has one (1 credit)
 cited fix generate --site-checks            # one fix for every failing site check (1 credit)
 cited fix list
 cited fix get <fix_id> --save ./fixes       # write the files to disk
 cited fix done <fix_id>                     # after putting it on the site
 cited fix verify <fix_id>                   # re-check the live site (free)
+cited fix retry <fix_id>                    # a partial fix: make only the missing items again (free)
 
 # 7. Keep watching
 cited audit schedule --every 30
@@ -378,10 +380,10 @@ cited audit schedule [--every DAYS | --off] [--email/--no-email] [--webhook URL]
 cited recommend list [--audit ID] [--run ID] [--all]
 cited recommend set ITEM_KEY open|done|dismissed
 
-cited fix generate [ITEM_KEY ...] [--all] [--site-checks] [--yes]
+cited fix generate [ITEM_KEY ...] [--all] [--site-checks] [--regenerate] [--yes] [--max-credits N] [--approval CODE]
 cited fix list [--state STATE]
 cited fix get FIX_ID [--save DIR]
-cited fix done|undo|verify FIX_ID
+cited fix done|undo|verify|retry FIX_ID
 
 cited docs search QUERY | cited docs get PATH
 cited tools list | cited tools call NAME [JSON]

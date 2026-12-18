@@ -1,8 +1,8 @@
 {
   "name": "cited",
   "title": "Cited",
-  "version": "d6fdc0d1ab7e",
-  "instructions": "Cited checks whether AI assistants (ChatGPT, Gemini, Claude, Google AI Mode) cite a website when buyers ask about what it sells, and what to change so they do. Start with account_status. free_audit needs no account. For a paid audit: agent_signup (or sign in), setup_business, draft_questions, quote_audit, then run_audit, get_audit, get_recommendations and generate_fixes. When the user gives a voucher code and a website, call run_audit with url and voucher: the voucher pays for a full audit in that one call. Purchases only return checkout links for the human to open.",
+  "version": "d8caddbb9182",
+  "instructions": "Cited checks whether AI assistants (ChatGPT, Gemini, Claude, Google AI Mode) cite a website when buyers ask about what it sells, and what to change so they do. Start with account_status. free_audit needs no account. For a paid audit: agent_signup (or sign in), setup_business, draft_questions, quote_audit, then run_audit, get_audit, get_recommendations and generate_fixes. When the user gives a voucher code and a website, call run_audit with url and voucher: the voucher pays for a full audit in that one call. Never buy credits without the user's yes. With a card saved on the account, buy_credits first returns the price and the card, and charges that card only when called again with confirm=true after the user agrees; with no saved card it returns a checkout link for the human to open.",
   "tools": [
     {
       "name": "free_audit",
@@ -1235,7 +1235,7 @@
           },
           "items": {
             "type": "array",
-            "description": "The recommendations, checks that stop AI reading the site first (blocks_ai), then buyer questions. Each has item_key, title, why it matters, what to do; a question also has answers (how many search answers cited the site, by country when asked from more than one), saw (that count as a sentence), and page with page_status (read, new, unknown: not read, ask the owner whether it exists; none: no page chosen yet). Also status, its fix when one exists, fix_credits (what a fix for it costs now; 0 is free with the audit) or another_fix_credits when it has one, and once a later audit has judged a done item, its verdict (working, not_on_site or no_gain) with a note."
+            "description": "The recommendations, checks that stop AI reading the site first (blocks_ai), then buyer questions. Each has item_key, title, why it matters, what to do; a question also has answers (how many search answers cited the site, by country when asked from more than one), saw (that count as a sentence), and page with page_status (read, new, unknown: not read, ask the owner whether it exists; none: no page chosen yet). Also status, its fix when one exists, fix_credits (what a fix for it costs now; 0 is free with the audit) or another_fix_credits when it has one, and once a later audit has judged a done item, its verdict (working, not_on_site or no_gain) with a note. A later audit judges an item only on answers it can compare (the same question, model and country in both audits): when it can't, not_judged says why and nothing else changes. outcome keeps three results apart for a done item: implementation (marked done by the user, verified, or a check that failed or could not confirm it), citation_change (counts before and after on the comparable answers, with the item's own page apart from the site) and confidence (how far the change explains the gain, with reasons). Report them as three things; never say a change caused a gain."
           },
           "fix_price": {
             "description": "What all=true would make and cost: how many fixes, how many are free with the audit, and the credits for the rest."
@@ -1427,7 +1427,7 @@
     {
       "name": "get_fixes",
       "title": "Get Fixes",
-      "description": "With fix_id: the fix's files (with their content), where each goes, the steps and the last verification. Without: list fixes with their state (generating, ready, done, verified, working), optionally for one audit, recommendations run or business.",
+      "description": "With fix_id: the fix's files (with their content), where each goes, the steps, the last verification and, once it is marked done, its outcome in three separate parts (is it on the site, what AI answers did afterwards, how far the one explains the other). Without: list fixes with their state (generating, ready, done, verified, working; only a fix for one buyer question can become working), optionally for one audit, recommendations run or business.",
       "input_schema": {
         "type": "object",
         "properties": {
@@ -1478,16 +1478,31 @@
             "description": "With fix_id: page (a draft of the page section for a buyer question) or site_check (files that answer site checks)."
           },
           "state": {
-            "description": "writing, ready, done (applied by the user), verified, working (a later audit shows a citation gain) or failed."
+            "description": "writing, ready, done (applied by the user), verified, working or failed. working: a fix for one buyer question, when a later audit cites the site in more of the answers both audits have for that question. A fix for the whole site (site checks, access) never becomes working: see outcome."
           },
           "working_evidence": {
-            "description": "With fix_id, for a working fix: the question, how many of the AI models that answered it in both audits cited the site before and after, and a sentence (note) to pass on."
+            "description": "With fix_id, for a working fix: the question, how many of the AI answers both audits have for it (same model and country) cited the site before and after, and a sentence (note) to pass on."
+          },
+          "outcome": {
+            "type": "object",
+            "description": "With fix_id, once the fix is marked done: three results to report apart. implementation: state marked_done (the user's word only), verified, check_failed or check_inconclusive. citation_change: what the last audit found on the answers it can compare (scope question or site, before and after counts, gained and lost questions, the fix's own page apart from the site), or comparable false with the reason. confidence: level not_measurable, no_gain, low or moderate, the reasons, and the limits of what a later audit can show. Never say the fix caused a gain."
           },
           "item": {
             "description": "The recommendation or question the fix is for."
           },
           "steps": {
             "description": "How to apply it."
+          },
+          "delivery": {
+            "description": "With fix_id: complete when every item the fix was asked for has its files, partial when one or more produced none."
+          },
+          "items": {
+            "type": "array",
+            "description": "With fix_id: every item the fix was asked for, each with its status (delivered or failed), its files, why it failed and whether it can be retried free (can_retry)."
+          },
+          "retrying": {
+            "type": "boolean",
+            "description": "With fix_id: true while a free retry of the missing items runs."
           },
           "files": {
             "description": "With fix_id: the files to add or change, each with its path and content. In a list: how many files the fix has."
@@ -1523,7 +1538,7 @@
     {
       "name": "update_fix",
       "title": "Update Fix",
-      "description": "action 'done': the user put the fix on their site. 'undo': back to ready. 'verify': re-check the live site for the fix now (free); it moves to verified when every check passes, and the report says what is missing when one fails.",
+      "description": "action 'done': the user put the fix on their site. 'undo': back to ready. 'verify': re-check the live site for the fix now (free); it moves to verified only when every check it has to get right passes; verification.remaining lists what is left, row by row (failed, could not be read, or has no automatic check). 'retry_missing': for a partial fix (get_fixes delivery 'partial'), make only the items that produced no file again, free.",
       "input_schema": {
         "type": "object",
         "properties": {
@@ -1535,7 +1550,8 @@
             "enum": [
               "done",
               "undo",
-              "verify"
+              "verify",
+              "retry_missing"
             ]
           }
         },
@@ -1553,8 +1569,22 @@
           "state": {
             "description": "The fix's state now: ready, done or verified."
           },
+          "outcome": {
+            "type": "object",
+            "description": "For a fix that is marked done: the same three results as get_fixes."
+          },
           "verification": {
-            "description": "After verify: what the check of the live site found."
+            "description": "After verify: what the check of the live site found, with remaining (the rows not yet confirmed, and why)."
+          },
+          "retrying": {
+            "type": "array",
+            "description": "After retry_missing: the items being made again."
+          },
+          "credits_charged": {
+            "description": "After retry_missing: always 0."
+          },
+          "next_step": {
+            "description": "What to do next, in words, with the tool to call."
           }
         }
       },
