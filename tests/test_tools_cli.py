@@ -108,10 +108,15 @@ def _cli(runner, cli_app, *args):
         (["recommend", "list", "--audit", "a1"], "get_recommendations", {"audit_id": "a1"}),
         (["recommend", "set", "k1", "done"], "update_recommendation",
          {"item_key": "k1", "status": "done"}),
-        (["fix", "generate", "k1", "k2", "--yes"], "generate_fixes",
-         {"item_keys": ["k1", "k2"], "confirm": True}),
-        (["fix", "generate", "--site-checks", "--yes"], "generate_fixes",
-         {"site_checks": True, "confirm": True}),
+        (["fix", "generate", "k1", "k2"], "generate_fixes", {"item_keys": ["k1", "k2"]}),
+        (["fix", "generate", "--site-checks"], "generate_fixes", {"site_checks": True}),
+        (["fix", "generate", "k1", "--regenerate"], "generate_fixes",
+         {"item_keys": ["k1"], "regenerate": True}),
+        (
+            ["fix", "generate", "k1", "--max-credits", "1", "--approval", "fa_abc"],
+            "generate_fixes",
+            {"item_keys": ["k1"], "confirm": True, "max_credits": 1, "approval": "fa_abc"},
+        ),
         (["fix", "list", "--state", "ready"], "get_fixes", {"state": "ready"}),
         (["fix", "get", "f1"], "get_fixes", {"fix_id": "f1"}),
         (["fix", "done", "f1"], "update_fix", {"fix_id": "f1", "action": "done"}),
@@ -160,6 +165,147 @@ def test_spending_without_yes_in_json_mode_only_quotes(runner, cli_app, tool_cal
     assert result.exit_code == 0
     assert json.loads(result.output)["confirmation_required"] is True
     assert calls == [("run_audit", {})]
+
+
+_FIX_QUOTE = {
+    "confirmation_required": True,
+    "price": {
+        "fixes": 2,
+        "included": 1,
+        "credits": 1,
+        "items": [
+            {"item_key": "k1", "title": "Best plumber?", "credits": 0,
+             "what": "new fix, free with the audit"},
+            {"item_key": "k2", "title": "Emergency plumber?", "credits": 1,
+             "what": "new fix", "why": "this item already had its free fix"},
+        ],
+    },
+    "approval": "fa_quote1",
+    "message": "2 fixes: 1 free with the audit, 1 credit for the rest.",
+}
+
+
+def _fix_tool(seen):
+    """The generate_fixes tool: paid work needs confirm, a price and an approval."""
+    sent = seen[-1][1]
+    if sent.get("confirm") and "max_credits" in sent and sent.get("approval"):
+        return {"queued": [{"item_key": "k2", "fix_id": "f2"}], "credits_charged": 1}
+    return _FIX_QUOTE
+
+
+def test_fix_generate_yes_spends_only_the_quote_it_was_given(runner, cli_app, tool_calls):
+    """--yes is a yes to the quoted price for the quoted fixes, never a blank cheque:
+    the price and the approval code from the quote go with the confirming call."""
+    calls, responses = tool_calls
+    responses["generate_fixes"] = (200, _fix_tool)
+    result = _cli(runner, cli_app, "fix", "generate", "k1", "k2", "--yes")
+    assert result.exit_code == 0, result.output
+    assert calls == [
+        ("generate_fixes", {"item_keys": ["k1", "k2"]}),
+        (
+            "generate_fixes",
+            {"item_keys": ["k1", "k2"], "confirm": True, "max_credits": 1,
+             "approval": "fa_quote1"},
+        ),
+    ]
+    assert json.loads(result.output)["credits_charged"] == 1
+
+
+def test_fix_generate_never_sends_a_bare_confirm(runner, cli_app, tool_calls):
+    calls, responses = tool_calls
+    responses["generate_fixes"] = (200, _fix_tool)
+    for argv in (["k1", "--yes"], ["--all", "--yes"], ["--site-checks", "--yes"], ["k1"]):
+        calls.clear()
+        assert _cli(runner, cli_app, "fix", "generate", *argv).exit_code == 0
+        for _, sent in calls:
+            assert not sent.get("confirm") or (
+                sent.get("approval") and "max_credits" in sent
+            )
+
+
+def test_fix_generate_in_json_mode_returns_the_quote_and_its_approval(
+    runner, cli_app, tool_calls
+):
+    calls, responses = tool_calls
+    responses["generate_fixes"] = (200, _fix_tool)
+    result = _cli(runner, cli_app, "fix", "generate", "k1", "k2")
+    assert result.exit_code == 0
+    quote = json.loads(result.output)
+    assert quote["confirmation_required"] is True and quote["approval"] == "fa_quote1"
+    assert calls == [("generate_fixes", {"item_keys": ["k1", "k2"]})]
+
+    # The caller shows it to someone, then confirms that quote and no other
+    calls.clear()
+    result = _cli(
+        runner, cli_app, "fix", "generate", "k1", "k2",
+        "--max-credits", "1", "--approval", "fa_quote1",
+    )
+    assert result.exit_code == 0, result.output
+    assert calls == [
+        (
+            "generate_fixes",
+            {"item_keys": ["k1", "k2"], "confirm": True, "max_credits": 1,
+             "approval": "fa_quote1"},
+        )
+    ]
+
+
+def test_fix_generate_approval_needs_its_price(runner, cli_app, tool_calls):
+    calls, _ = tool_calls
+    result = _cli(runner, cli_app, "fix", "generate", "k1", "--approval", "fa_quote1")
+    assert result.exit_code == 2
+    assert calls == []
+
+
+def test_fix_generate_yes_stays_under_the_limit(runner, cli_app, tool_calls):
+    calls, responses = tool_calls
+    responses["generate_fixes"] = (200, _fix_tool)
+    result = _cli(runner, cli_app, "fix", "generate", "k1", "k2", "--yes", "--max-credits", "0")
+    assert result.exit_code == 0
+    assert json.loads(result.output)["confirmation_required"] is True
+    assert calls == [("generate_fixes", {"item_keys": ["k1", "k2"]})]
+
+    calls.clear()
+    result = runner.invoke(
+        cli_app,
+        ["--env", "local", "--text", "fix", "generate", "k1", "k2", "--yes",
+         "--max-credits", "0"],
+    )
+    assert result.exit_code == 1
+    assert "Nothing was started" in result.output
+    assert calls == [("generate_fixes", {"item_keys": ["k1", "k2"]})]
+
+
+def test_fix_generate_shows_each_fix_and_asks(runner, cli_app, tool_calls, monkeypatch):
+    monkeypatch.setattr("cited_cli.utils.interactive.is_interactive", lambda: True)
+    calls, responses = tool_calls
+    responses["generate_fixes"] = (200, _fix_tool)
+    result = runner.invoke(
+        cli_app, ["--env", "local", "--text", "fix", "generate", "k1", "k2"], input="y\n"
+    )
+    assert result.exit_code == 0, result.output
+    assert "Emergency plumber?: new fix (1 credit, this item already had its free fix)" in (
+        " ".join(result.output.split())
+    )
+    assert "Total: 1 credit" in result.output
+    assert calls[-1] == (
+        "generate_fixes",
+        {"item_keys": ["k1", "k2"], "confirm": True, "max_credits": 1, "approval": "fa_quote1"},
+    )
+
+    calls.clear()
+    result = runner.invoke(
+        cli_app, ["--env", "local", "--text", "fix", "generate", "k1", "k2"], input="n\n"
+    )
+    assert result.exit_code == 1
+    assert calls == [("generate_fixes", {"item_keys": ["k1", "k2"]})]
+
+
+def test_fix_generate_free_work_needs_no_second_call(runner, cli_app, tool_calls):
+    calls, responses = tool_calls
+    responses["generate_fixes"] = (200, {"queued": [{"item_key": "k1", "fix_id": "f1"}]})
+    assert _cli(runner, cli_app, "fix", "generate", "k1", "--yes").exit_code == 0
+    assert calls == [("generate_fixes", {"item_keys": ["k1"]})]
 
 
 def test_audit_run_yes_sends_the_spend_limit(runner, cli_app, tool_calls):

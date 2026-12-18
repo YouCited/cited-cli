@@ -9,9 +9,9 @@ import typer
 from rich.console import Console
 from rich.markdown import Markdown
 
-from cited_cli.commands.audit import _confirm_and_rerun
-from cited_cli.output.formatter import print_result, print_success
+from cited_cli.output.formatter import OutputContext, print_result, print_success
 from cited_cli.output.tables import render_table
+from cited_cli.utils.interactive import can_prompt
 from cited_cli.utils.tools import call, clean, render, run
 
 fix_app = typer.Typer(help="Fix files for recommendations, and checking them live.",
@@ -20,6 +20,96 @@ fix_app = typer.Typer(help="Fix files for recommendations, and checking them liv
 AuditOpt = Annotated[
     str | None, typer.Option("--audit", "-a", help="Audit id (default: the newest)")
 ]
+
+
+def _credits(count: int) -> str:
+    return f"{count} credit{'' if count == 1 else 's'}"
+
+
+def _quoted_credits(result: dict[str, Any]) -> int | None:
+    price = result.get("price")
+    credits = price.get("credits") if isinstance(price, dict) else None
+    return credits if isinstance(credits, int) and not isinstance(credits, bool) else None
+
+
+def _show_price(result: dict[str, Any], console: Console) -> None:
+    """What a yes would buy: each fix and its price, then the total."""
+    raw = result.get("price")
+    price: dict[str, Any] = raw if isinstance(raw, dict) else {}
+    for item in price.get("items") or []:
+        if not isinstance(item, dict):
+            continue
+        cost = item.get("credits")
+        cost_text = _credits(cost) if isinstance(cost, int) and cost else "free"
+        why = f", {item['why']}" if item.get("why") else ""
+        console.print(
+            f"  {item.get('title') or item.get('item_key')}: {item.get('what')} "
+            f"({cost_text}{why})",
+            markup=False,
+        )
+    checks = price.get("checks")
+    if isinstance(checks, list) and checks:
+        console.print(
+            f"  One fix for {len(checks)} site checks: {', '.join(map(str, checks))}",
+            markup=False,
+        )
+    console.print(f"Total: {_credits(_quoted_credits(result) or 0)}", markup=False)
+
+
+def _generate(
+    ctx: typer.Context,
+    args: dict[str, Any],
+    *,
+    yes: bool,
+    max_credits: int | None,
+    approval: str | None,
+) -> tuple[dict[str, Any], OutputContext]:
+    """Fixes that cost credits are made only for a quote someone said yes to.
+
+    The first call makes the free fixes, or returns the price with an
+    ``approval`` code for exactly the fixes it would make. The confirming call
+    sends both back, so it can't cost more or make other fixes: if either
+    changed in between, nothing is charged and the new quote comes back.
+    """
+    if approval is not None:
+        # A quote the caller already showed someone (--json, then this)
+        if max_credits is None:
+            raise typer.BadParameter("--approval goes with --max-credits, the price it was for.")
+        return call(
+            ctx,
+            "generate_fixes",
+            {**args, "confirm": True, "max_credits": max_credits, "approval": approval},
+        )
+    result, out = call(ctx, "generate_fixes", args)
+    if not result.get("confirmation_required"):
+        return result, out
+    credits = _quoted_credits(result)
+    code = result.get("approval")
+    if credits is None or not isinstance(code, str) or not code:
+        # Nothing this command can say yes to: the answer is the result
+        return result, out
+    over = max_credits is not None and credits > max_credits
+    if not yes and (out.json_mode or not can_prompt(out)):
+        # Leave the decision to the caller: the price and its approval code
+        # are the result
+        return result, out
+    if not out.json_mode:
+        _show_price(result, out.console)
+    if over:
+        if out.json_mode:
+            return result, out
+        out.console.print(
+            f"That is more than --max-credits {max_credits}. Nothing was started.",
+            markup=False,
+        )
+        raise typer.Exit(1)
+    if not yes:
+        typer.confirm("Go ahead?", abort=True)
+    return call(
+        ctx,
+        "generate_fixes",
+        {**args, "confirm": True, "max_credits": credits, "approval": code},
+    )
 
 
 @fix_app.command("generate")
@@ -36,8 +126,28 @@ def generate(
             help="One fix for every site check that doesn't pass (one price for the batch)",
         ),
     ] = False,
+    regenerate: Annotated[
+        bool,
+        typer.Option(
+            "--regenerate",
+            help="Make a new fix for an item that already has one (1 credit each)",
+        ),
+    ] = False,
     audit: AuditOpt = None,
-    yes: Annotated[bool, typer.Option("--yes", "-y", help="Spend without asking")] = False,
+    yes: Annotated[
+        bool, typer.Option("--yes", "-y", help="Spend the quoted price without asking")
+    ] = False,
+    max_credits: Annotated[
+        int | None,
+        typer.Option("--max-credits", min=0, help="Never spend more than this many credits"),
+    ] = None,
+    approval: Annotated[
+        str | None,
+        typer.Option(
+            "--approval",
+            help="Confirm an earlier quote: its approval code, with --max-credits",
+        ),
+    ] = None,
 ) -> None:
     """Write the fix files and steps for recommendations. Asks before spending."""
     args = clean(
@@ -45,10 +155,11 @@ def generate(
             "item_keys": item_keys,
             "all": all_items,
             "site_checks": site_checks,
+            "regenerate": regenerate,
             "audit_id": audit,
         }
     )
-    result, out = _confirm_and_rerun(ctx, "generate_fixes", args, yes)
+    result, out = _generate(ctx, args, yes=yes, max_credits=max_credits, approval=approval)
     print_result(result, out, human_formatter=render)
 
 
