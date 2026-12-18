@@ -5,6 +5,7 @@ fixes, the two fields a finished report carries for an assistant to pass on;
 from __future__ import annotations
 
 import json
+import re
 
 import httpx
 import pytest
@@ -45,8 +46,13 @@ def tool_calls(creds):
 def _text(runner, cli_app, *args):
     result = runner.invoke(cli_app, ["--env", "local", "--text", *args])
     assert result.exit_code == 0, result.output
-    # Rich wraps at the console width, which differs by OS.
-    return " ".join(result.output.split())
+    return _plain(result.output)
+
+
+def _plain(output: str) -> str:
+    """Rich wraps at the console width, which differs by OS, and colours
+    where it can (CI does): read the words only."""
+    return " ".join(re.sub(r"\x1b\[[0-9;]*m", "", output).split())
 
 
 def _assert_finding_then_fixes(text: str) -> None:
@@ -148,6 +154,6 @@ def test_business_location_needs_a_saved_business(runner, cli_app, tool_calls):
         cli_app,
         ["--env", "local", "business", "setup", "--website", "acme.com", "--city", "Austin"],
     )
-    assert result.exit_code != 0
-    assert "--id" in result.output
+    assert result.exit_code == 2
+    assert "change a saved business" in _plain(result.output)
     assert calls == []
