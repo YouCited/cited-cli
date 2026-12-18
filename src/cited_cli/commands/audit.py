@@ -42,6 +42,28 @@ def _score_text(score: Any) -> str | None:
     return f"{score['score']}/100" + (f" ({band})" if band else "")
 
 
+def _finding(data: dict[str, Any], console: Console) -> None:
+    """A finished report opens with its finding: how many AI answers cited the
+    site and the question it was most left out of."""
+    finding = data.get("finding")
+    if not isinstance(finding, dict):
+        return
+    text = finding.get("text") or finding.get("headline")
+    if text:
+        console.print(str(text), markup=False)
+
+
+def _top_fixes(data: dict[str, Any], console: Console) -> None:
+    """Cited's own fixes from the site check, access blockers first."""
+    fixes = [f for f in data.get("top_fixes") or [] if isinstance(f, dict) and f.get("fix")]
+    if not fixes:
+        return
+    console.print("[bold]Cited's top fixes for the site[/bold]")
+    for number, fix in enumerate(fixes, start=1):
+        label = f"{fix['label']}: " if fix.get("label") else ""
+        console.print(f"  {number}. {label}{fix['fix']}", markup=False)
+
+
 def _checked_text(data: dict[str, Any]) -> str | None:
     """"Checked Oct 27, 15:57", or a cached-result note when the audit was reused."""
     raw = data.get("completed_at")
@@ -84,6 +106,7 @@ def _free(data: dict[str, Any], console: Console) -> None:
         console.print(f"Free audit {status}: {data.get('error') or 'it did not finish.'}",
                       markup=False)
         return
+    _finding(data, console)
     summary = data.get("executive_summary")
     if isinstance(summary, dict):
         if summary.get("headline"):
@@ -126,6 +149,7 @@ def _free(data: dict[str, Any], console: Console) -> None:
              for q in questions],
             console,
         )
+    _top_fixes(data, console)
     if data.get("share_url"):
         console.print(f"Report: {data['share_url']}", markup=False)
     if data.get("pdf_url"):
@@ -316,6 +340,7 @@ def _voucher(data: dict[str, Any], console: Console) -> None:
         return
 
     if data.get("status") == "completed":
+        _finding(data, console)
         summary = data.get("executive_summary")
         if isinstance(summary, dict):
             if summary.get("headline"):
@@ -325,6 +350,7 @@ def _voucher(data: dict[str, Any], console: Console) -> None:
         score = _score_text(data.get("score"))
         if score:
             console.print(f"Score: {score}", markup=False)
+        _top_fixes(data, console)
     else:
         paid_by = f"Voucher {code}" if code else "A voucher"
         console.print(
@@ -458,6 +484,7 @@ def _get(data: dict[str, Any], console: Console) -> None:
     if data.get("status") != "completed" and "summary" not in data:
         render(data, console)
         return
+    _finding(data, console)
     if isinstance(data.get("summary"), str):
         console.print(data["summary"], markup=False)
     elif isinstance(data.get("summary"), dict):
@@ -473,6 +500,7 @@ def _get(data: dict[str, Any], console: Console) -> None:
             console,
         )
         console.print("One question's answers: cited audit get <audit_id> --question <#>")
+    _top_fixes(data, console)
     console.print("Full report: cited --json audit get <audit_id>")
     recs = data.get("recommendations") or {}
     if recs.get("next_step"):
