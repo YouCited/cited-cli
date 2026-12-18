@@ -318,10 +318,10 @@ cited recommend set <item_key> dismissed
 # 6. Fix files, then check them live
 cited fix generate --all                    # lists each fix and its price, asks before spending
 cited fix generate ITEM_KEY --regenerate    # a new fix for an item that already has one (1 credit)
-cited fix generate --site-checks            # one fix for every failing site check (1 credit)
+cited fix generate --site-checks            # one fix for every failing site check (1 credit; free when it is steps only)
 cited fix list
-cited fix get <fix_id> --save ./fixes       # write the files to disk
-cited fix done <fix_id>                     # after putting it on the site
+cited fix get <fix_id> --save ./fixes       # write the files to disk, each under its item's folder
+cited fix done <fix_id>                     # after putting it on the site; its recommendation is marked done too
 cited fix verify <fix_id>                   # re-check the live site (free)
 cited fix retry <fix_id>                    # a partial fix: make only the missing items again (free)
 

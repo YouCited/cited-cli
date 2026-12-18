@@ -37,7 +37,9 @@ def _list(data: dict[str, Any], console: Console) -> None:
                 item.get("title"),
                 item.get("risk_level") or item.get("priority") or "",
                 item.get("status"),
-                fix.get("state") or "",
+                # A fix made from an earlier audit is still this item's fix
+                (fix.get("state") or "")
+                + (" (earlier audit)" if fix.get("from_earlier_audit") else ""),
                 (item.get("verdict") or "").replace("_", " "),
             ]
         )

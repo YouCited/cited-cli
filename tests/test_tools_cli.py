@@ -598,6 +598,35 @@ def test_fix_get_saves_files(runner, cli_app, tool_calls, tmp_path):
     assert not (tmp_path / "evil.txt").exists()
 
 
+def test_fix_get_saves_two_files_of_one_name_apart(runner, cli_app, tool_calls, tmp_path):
+    """Prod run 2026-12-18: a site check fix's two guides were both
+    implementation-guide.md; the second was written over the first and the
+    CLI said two files were saved."""
+    _, responses = tool_calls
+    guide = "implementation-guide.md"
+    responses["get_fixes"] = (
+        200,
+        {"fix_id": "f1", "files": [
+            {"file_name": guide, "path": f"reviews/{guide}", "content": "reviews"},
+            {"file_name": guide, "path": f"chatgpt_business_profile/{guide}",
+             "content": "profile"},
+            # An older API, or a path that tries to leave the folder
+            {"file_name": guide, "content": "first"},
+            {"file_name": guide, "path": f"../../{guide}", "content": "second"},
+        ]},
+    )
+    out_dir = tmp_path / "fix"
+    result = _cli(runner, cli_app, "fix", "get", "f1", "--save", str(out_dir))
+    assert result.exit_code == 0, result.output
+    saved = json.loads(result.output)["saved"]
+    assert len(saved) == len(set(saved)) == 4
+    assert (out_dir / "reviews" / guide).read_text() == "reviews"
+    assert (out_dir / "chatgpt_business_profile" / guide).read_text() == "profile"
+    assert (out_dir / guide).read_text() == "first"
+    assert (out_dir / "implementation-guide-2.md").read_text() == "second"
+    assert not (tmp_path / guide).exists()
+
+
 def test_recommend_list_shows_site_check_watching_and_verdicts(runner, cli_app, tool_calls):
     _, responses = tool_calls
     responses["get_recommendations"] = (
