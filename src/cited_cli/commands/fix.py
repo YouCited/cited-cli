@@ -221,7 +221,7 @@ def _fix(data: dict[str, Any], console: Console) -> None:
                 console.print(Markdown(steps[key]))
     for f in data.get("files") or []:
         target = f" -> {f['target_page']}" if f.get("target_page") else ""
-        console.print(f"\n[bold]{f.get('file_name')}[/bold]{target}")
+        console.print(f"\n[bold]{f.get('path') or f.get('file_name')}[/bold]{target}")
         if f.get("description"):
             console.print(str(f["description"]), markup=False)
     missing = [
@@ -237,6 +237,25 @@ def _fix(data: dict[str, Any], console: Console) -> None:
     console.print("When it's live: cited fix done FIX_ID, then cited fix verify FIX_ID")
 
 
+def _save_path(folder: Path, file: dict[str, Any], taken: list[str]) -> Path:
+    """Where one fix file is written. A fix can hold two files of one name
+    (each site check row has its own guide), so a file goes under its `path`
+    (`<item>/<file>`, the one the download uses). The path comes from the
+    API: anything that would leave the folder is reduced to the file name.
+    A name already written in this save gets a number, never overwritten."""
+    name = Path(str(file["file_name"])).name
+    relative = Path(name)
+    parts = [p for p in str(file.get("path") or "").replace("\\", "/").split("/") if p]
+    if parts and all(p not in (".", "..") and ":" not in p for p in parts):
+        relative = Path(*parts)
+    path = folder / relative
+    count = 1
+    while str(path) in taken:
+        count += 1
+        path = folder / relative.with_name(f"{relative.stem}-{count}{relative.suffix}")
+    return path
+
+
 @fix_app.command("get")
 def get(
     ctx: typer.Context,
@@ -249,11 +268,12 @@ def get(
     result, out = call(ctx, "get_fixes", {"fix_id": fix_id})
     if save is not None:
         save.mkdir(parents=True, exist_ok=True)
-        written = []
+        written: list[str] = []
         for f in result.get("files") or []:
             if f.get("content") is None or not f.get("file_name"):
                 continue
-            path = save / Path(str(f["file_name"])).name
+            path = _save_path(save, f, written)
+            path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(str(f["content"]), encoding="utf-8")
             written.append(str(path))
         result["saved"] = written
