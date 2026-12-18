@@ -173,7 +173,7 @@ Start with `account_status`: it says who is signed in, the credit balance, the b
 
 ## Pricing: pay-as-you-go credits
 
-No plans or subscriptions. 1 credit = $1; `account_status` and `quote_audit` show current prices. Purchase tools only return a Stripe checkout link for a person to open: nothing is bought until `account_status` shows the new balance. A short balance comes back as an error with `status_code` 402 and `credits_needed`.
+No plans or subscriptions. 1 credit = $1; `account_status` and `quote_audit` show current prices. With a card saved on the account, `buy_credits` first returns the price and the card, and charges that card only when called again with `confirm=true` after the user agrees. With no saved card it returns a Stripe checkout link for a person to open: nothing is bought until `account_status` shows the new balance. A short balance comes back as an error with `status_code` 402 and `credits_needed`.
 
 ## Agent signup and keys
 

@@ -87,6 +87,6 @@ Once connected, Claude can:
 - **Run paid audits**: check whether ChatGPT, Gemini, Claude and Google's AI answers cite you, and who they cite instead. Claude shows the price and asks before spending credits
 - **Show the report as a card** in the chat, with scores, each question and links to the full report and PDF
 - **Get recommendations and fixes**: files and install steps for each one, then verify them on your live site
-- **Check your credits** and give you a checkout link to buy more (Claude can't pay for you)
+- **Check your credits** and help you buy more: Claude gives you a checkout link, or charges the card you saved only after you say yes
 
 Just ask Claude in plain English — no commands to memorize.
