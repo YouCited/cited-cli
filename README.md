@@ -250,7 +250,7 @@ The tools are defined once, in the Cited API. The hosted server at `mcp.youcited
 | `update_recommendation` | `cited recommend set` | Mark an item done or dismissed, or open it again |
 | `generate_fixes` | `cited fix generate` | Write fix files and steps (asks before spending) |
 | `get_fixes` | `cited fix list` / `get` | Fixes, their files, targets and steps |
-| `update_fix` | `cited fix done` / `undo` / `verify` | Track a fix and re-check the live site |
+| `update_fix` | `cited fix done` / `undo` / `verify` / `retry` | Track a fix, re-check the live site, and make a partial fix's missing items again (free) |
 
 `cited-mcp` adds local `login` and `logout` tools. `cited tools list` prints the live list and `cited tools call NAME '{...}'` calls any tool with JSON arguments. See [`packages/mcp/README.md`](packages/mcp/README.md) for the MCP server's details.
 
@@ -323,6 +323,7 @@ cited fix list
 cited fix get <fix_id> --save ./fixes       # write the files to disk
 cited fix done <fix_id>                     # after putting it on the site
 cited fix verify <fix_id>                   # re-check the live site (free)
+cited fix retry <fix_id>                    # a partial fix: make only the missing items again (free)
 
 # 7. Keep watching
 cited audit schedule --every 30
@@ -382,7 +383,7 @@ cited recommend set ITEM_KEY open|done|dismissed
 cited fix generate [ITEM_KEY ...] [--all] [--site-checks] [--regenerate] [--yes] [--max-credits N] [--approval CODE]
 cited fix list [--state STATE]
 cited fix get FIX_ID [--save DIR]
-cited fix done|undo|verify FIX_ID
+cited fix done|undo|verify|retry FIX_ID
 
 cited docs search QUERY | cited docs get PATH
 cited tools list | cited tools call NAME [JSON]

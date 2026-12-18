@@ -159,7 +159,7 @@ Start with `account_status`: it says who is signed in, the credit balance, the b
 | `update_recommendation` | Mark an item done or dismissed, or open it again | yes |
 | `generate_fixes` | Write fix files and steps for items (or all); asks before spending | yes |
 | `get_fixes` | List fixes, or one fix's files, targets and steps | yes |
-| `update_fix` | `done`, `undo`, or `verify` the fix on the live site | yes |
+| `update_fix` | `done`, `undo`, or `verify` the fix on the live site; `retry_missing` makes a partial fix's missing items again, free | yes |
 | `login` | Browser sign-in that stores a session on this machine (local server only) | no |
 | `logout` | Forget the session or saved agent key (local server only) | no |
 
@@ -173,7 +173,7 @@ Start with `account_status`: it says who is signed in, the credit balance, the b
 
 ## Pricing: pay-as-you-go credits
 
-No plans or subscriptions. 1 credit = $1; `account_status` and `quote_audit` show current prices. Purchase tools only return a Stripe checkout link for a person to open: nothing is bought until `account_status` shows the new balance. A short balance comes back as an error with `status_code` 402 and `credits_needed`.
+No plans or subscriptions. 1 credit = $1; `account_status` and `quote_audit` show current prices. With a card saved on the account, `buy_credits` first returns the price and the card, and charges that card only when called again with `confirm=true` after the user agrees. With no saved card it returns a Stripe checkout link for a person to open: nothing is bought until `account_status` shows the new balance. A short balance comes back as an error with `status_code` 402 and `credits_needed`.
 
 ## Agent signup and keys
 

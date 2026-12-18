@@ -168,7 +168,7 @@ The hosted MCP server ships with the backend (merges to `main` in YouCited/cited
 
 ## Credits Billing
 
-No plans or tiers. Billing is pay-as-you-go credits (1 credit = $1). `account_status` / `quote_audit` show current prices. Purchase tools only return a Stripe `checkout_url` for a person to open; they never claim a payment happened. A short balance is a 402 with `credits_needed` (exit code 6).
+No plans or tiers. Billing is pay-as-you-go credits (1 credit = $1). `account_status` / `quote_audit` show current prices. `buy_credits` charges a card saved on the account only when called with `confirm=true` after the person agrees to the price and card it quoted (`cited credits buy` asks first; `--link` asks for a link instead); with no saved card it returns a Stripe `checkout_url` for a person to open, and never claims a payment happened. A short balance is a 402 with `credits_needed` (exit code 6).
 
 ## Testing Patterns
 

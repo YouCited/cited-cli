@@ -122,6 +122,11 @@ def _cli(runner, cli_app, *args):
         (["fix", "done", "f1"], "update_fix", {"fix_id": "f1", "action": "done"}),
         (["fix", "undo", "f1"], "update_fix", {"fix_id": "f1", "action": "undo"}),
         (["fix", "verify", "f1"], "update_fix", {"fix_id": "f1", "action": "verify"}),
+        (
+            ["fix", "retry", "f1"],
+            "update_fix",
+            {"fix_id": "f1", "action": "retry_missing"},
+        ),
         (["docs", "search", "credits"], "search_docs", {"query": "credits", "limit": 5}),
         (["docs", "get", "billing/credits"], "search_docs", {"path": "billing/credits"}),
         (["tools", "call", "get_audit", '{"limit": 3}'], "get_audit", {"limit": 3}),
@@ -633,6 +638,63 @@ def test_fix_get_says_what_kind_of_fix_it_is(runner, cli_app, tool_calls):
     result = runner.invoke(cli_app, ["--env", "local", "--text", "fix", "get", "f1"])
     assert result.exit_code == 0, result.output
     assert "(page draft, ready)" in result.output
+
+
+def test_fix_get_names_a_partial_fixs_missing_item_and_the_free_retry(
+    runner, cli_app, tool_calls
+):
+    _, responses = tool_calls
+    responses["get_fixes"] = (
+        200,
+        {
+            "fix_id": "f1",
+            "kind": "site_check",
+            "state": "ready",
+            "item": "Site checks",
+            "delivery": "partial",
+            "items": [
+                {"title": "FAQ data", "status": "delivered"},
+                {"title": "One main heading", "status": "failed"},
+            ],
+        },
+    )
+    result = runner.invoke(cli_app, ["--env", "local", "--text", "fix", "get", "f1"])
+    assert result.exit_code == 0, result.output
+    assert "no file was made for One main heading" in result.output
+    assert "cited fix retry FIX_ID" in result.output
+
+
+def test_fix_get_reports_a_done_fixs_three_results_apart(runner, cli_app, tool_calls):
+    _, responses = tool_calls
+    responses["get_fixes"] = (
+        200,
+        {
+            "fix_id": "f1",
+            "kind": "site_check",
+            "state": "done",
+            "item": "Sitemap",
+            "outcome": {
+                "implementation": {"state": "marked_done", "says": "You marked this done"},
+                "citation_change": {
+                    "comparable": True,
+                    "says": "Of the 3 AI answers both audits have, 1 cites you now, "
+                    "down from 2.",
+                },
+                "confidence": {
+                    "level": "no_gain",
+                    "reasons": ["Citations fell on the answers we can compare."],
+                },
+            },
+        },
+    )
+    result = runner.invoke(cli_app, ["--env", "local", "--text", "fix", "get", "f1"])
+    assert result.exit_code == 0, result.output
+    out = " ".join(result.output.split())
+    assert "On your site: You marked this done" in out
+    assert "AI answers since: Of the 3 AI answers both audits have, 1 cites you now" in out
+    assert "Did this change cause it? no gain" in out
+    assert "Citations fell on the answers we can compare." in out
+    assert "Working" not in out
 
 
 def test_signup_never_prints_the_key(runner, cli_app, tool_calls, creds):

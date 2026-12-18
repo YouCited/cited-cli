@@ -132,7 +132,7 @@ COMMAND_FOR_TOOL = {
     "update_recommendation": "cited recommend set",
     "generate_fixes": "cited fix generate",
     "get_fixes": "cited fix get",
-    "update_fix": "cited fix done / cited fix verify",
+    "update_fix": "cited fix done / cited fix verify / cited fix retry",
     "search_docs": "cited docs search",
 }
 _TOOL_NAME_RE = re.compile(r"\b(" + "|".join(COMMAND_FOR_TOOL) + r")\b")

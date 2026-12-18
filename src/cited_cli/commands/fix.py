@@ -189,6 +189,26 @@ def list_fixes(
         _list)
 
 
+def _outcome(outcome: Any, console: Console) -> None:
+    """A done fix's three results, apart: on the site, what AI answers did
+    afterwards, and how far the one explains the other."""
+    if not isinstance(outcome, dict):
+        return
+    done = outcome.get("implementation") or {}
+    change = outcome.get("citation_change") or {}
+    sure = outcome.get("confidence") or {}
+    console.print()
+    if done.get("says"):
+        console.print(f"On your site: {done['says']}", markup=False)
+    if change.get("says"):
+        console.print(f"AI answers since: {change['says']}", markup=False)
+    if sure.get("level"):
+        level = str(sure["level"]).replace("_", " ")
+        console.print(f"Did this change cause it? {level}", markup=False)
+        for reason in sure.get("reasons") or []:
+            console.print(f"  - {reason}", markup=False)
+
+
 def _fix(data: dict[str, Any], console: Console) -> None:
     kinds = {"page": "page draft", "site_check": "site check fix"}
     kind = kinds.get(str(data.get("kind")))
@@ -204,6 +224,15 @@ def _fix(data: dict[str, Any], console: Console) -> None:
         console.print(f"\n[bold]{f.get('file_name')}[/bold]{target}")
         if f.get("description"):
             console.print(str(f["description"]), markup=False)
+    missing = [
+        str(i.get("title")) for i in data.get("items") or [] if i.get("status") == "failed"
+    ]
+    if missing:
+        console.print(
+            f"\n[yellow]Partial:[/yellow] no file was made for {', '.join(missing)}.",
+        )
+        console.print("Make only those again, free: cited fix retry FIX_ID")
+    _outcome(data.get("outcome"), console)
     console.print("\nSave the files: cited fix get FIX_ID --save DIR")
     console.print("When it's live: cited fix done FIX_ID, then cited fix verify FIX_ID")
 
@@ -246,3 +275,6 @@ def _update(action: str) -> Any:
 fix_app.command("done", help="Mark a fix as put on the site.")(_update("done"))
 fix_app.command("undo", help="Move a fix back to ready.")(_update("undo"))
 fix_app.command("verify", help="Re-check the live site for a fix (free).")(_update("verify"))
+fix_app.command(
+    "retry", help="Make a partial fix's missing items again (free)."
+)(_update("retry_missing"))

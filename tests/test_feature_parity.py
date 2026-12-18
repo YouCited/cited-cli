@@ -54,6 +54,7 @@ CLI_TO_TOOL: dict[str, str] = {
     "fix done": "update_fix",
     "fix undo": "update_fix",
     "fix verify": "update_fix",
+    "fix retry": "update_fix",
     "docs search": "search_docs",
     "docs get": "search_docs",
 }
