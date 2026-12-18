@@ -396,7 +396,6 @@ def run_audit(
         list[str] | None, typer.Option("--engine", help="Citation engine (repeat)")
     ] = None,
     country: Annotated[str | None, typer.Option("--country")] = None,
-    deep: Annotated[bool, typer.Option("--deep", help="Deeper recommendations")] = False,
     site: Annotated[
         str | None,
         typer.Option("--site", help="Website to audit with --voucher, e.g. example.com"),
@@ -455,7 +454,6 @@ def run_audit(
             "models": model,
             "engines": engine,
             "country": country,
-            "deep_recommendations": deep,
             "max_credits": max_credits,
         }
     )
