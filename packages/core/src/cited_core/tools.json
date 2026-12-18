@@ -1,7 +1,7 @@
 {
   "name": "cited",
   "title": "Cited",
-  "version": "beecdb3547c7",
+  "version": "acfd30d27820",
   "instructions": "Cited checks whether AI assistants (ChatGPT, Gemini, Claude, Google AI Mode) cite a website when buyers ask about what it sells, and what to change so they do. Start with account_status. free_audit needs no account. For a paid audit: agent_signup (or sign in), setup_business, draft_questions, quote_audit, then run_audit, get_audit, get_recommendations and generate_fixes. When the user gives a voucher code and a website, call run_audit with url and voucher: the voucher pays for a full audit in that one call. Never buy credits without the user's yes. With a card saved on the account, buy_credits first returns the price and the card, and charges that card only when called again with confirm=true after the user agrees; with no saved card it returns a checkout link for the human to open.",
   "tools": [
     {
@@ -56,6 +56,10 @@
           "site_check": {
             "description": "Whether AI bots can reach the site, and other checks of it."
           },
+          "top_fixes": {
+            "type": "array",
+            "description": "Cited's own top fixes from the site check (label and fix), access blockers first: pass these on rather than writing fixes of your own."
+          },
           "questions": {
             "description": "The buyer questions asked: whether the site was cited or named, and the sites cited instead."
           },
@@ -103,7 +107,7 @@
     {
       "name": "agent_signup",
       "title": "Create Account For Your Human",
-      "description": "Create a Cited account for your human without a login. Returns an API key (shown once), a claim link and a 6-digit code for the human. Unclaimed accounts can add 1 business and run 1 audit (paid with a one-audit checkout link) and are deleted after 7 days. Pass owner_email to email them the claim link. Pass free_audit_token (the report_token of a finished free_audit) to bring that business and report into the new account. Not needed when already signed in.",
+      "description": "Create a Cited account for your human without a login. Returns an API key (shown once), and a link and 6-digit code with which the human takes over the business you set up. Until then the account can add 1 business and run 1 audit (paid with a one-audit checkout link) and is deleted after 7 days. Pass owner_email to email them the link. Pass free_audit_token (the report_token of a finished free_audit) to bring that business and report into the new account. Not needed when already signed in.",
       "input_schema": {
         "type": "object",
         "properties": {
@@ -113,7 +117,7 @@
           },
           "owner_email": {
             "type": "string",
-            "description": "Optional: the human's email for the claim link."
+            "description": "Optional: the human's email, to send them the link."
           },
           "free_audit_token": {
             "type": "string",
@@ -131,10 +135,10 @@
             "description": "The new account's agent key, shown once. The cited CLI and cited-mcp store it and leave it out of the result."
           },
           "account": {
-            "description": "The new account: unclaimed, when it expires and its limits."
+            "description": "The new account: unclaimed (waiting for its human), when it expires and its limits."
           },
           "claim": {
-            "description": "The link and 6-digit code the user needs to make the account theirs, and when they expire."
+            "description": "The link and 6-digit code with which the user takes over the business and its audits, and when they expire."
           },
           "free_audit": {
             "description": "The free audit carried into the account, with its business_id."
@@ -160,7 +164,7 @@
     {
       "name": "account_status",
       "title": "Account Status",
-      "description": "Who is signed in, the credit balance, claim status, the businesses on the account, the price list and the next step. Works without signing in (prices and how to start). A good first call.",
+      "description": "Who is signed in, the credit balance, whether the account still waits for its human to take it over, the businesses on the account, the price list and the next step. Works without signing in (prices and how to start). A good first call.",
       "input_schema": {
         "type": "object",
         "properties": {}
@@ -172,7 +176,7 @@
             "type": "boolean"
           },
           "account": {
-            "description": "Who is signed in, how (login or agent key), and whether the account is still unclaimed, with its claim link."
+            "description": "Who is signed in, how (login or agent key), and whether the account still waits for its human to take it over, with the link (claim_url)."
           },
           "credits": {
             "description": "The credit balance (1 credit is 1 US dollar), saved card and auto-refill."
@@ -204,7 +208,7 @@
     {
       "name": "buy_credits",
       "title": "Buy Credits",
-      "description": "Buy a credit pack (pack_id), get a checkout link for one audit (one_audit=true; works before the account is claimed), or add a voucher's credits to the account (voucher_code). With a card saved on the account, pack_id first returns the price and card to show the user, and confirm=true then charges that card. Otherwise it returns a checkout link: the human pays in the browser, and nothing is bought until account_status shows the new balance. Not for auditing a website with a voucher: when the user gives a voucher and a website, call run_audit with url and voucher instead, which runs the audit in one call. Without arguments it lists the packs. 1 credit = $1.",
+      "description": "Buy a credit pack (pack_id), get a checkout link for one audit (one_audit=true; works before your human takes the account over), or add a voucher's credits to the account (voucher_code). With a card saved on the account, pack_id first returns the price and card to show the user, and confirm=true then charges that card. Otherwise it returns a checkout link: the human pays in the browser, and nothing is bought until account_status shows the new balance. Not for auditing a website with a voucher: when the user gives a voucher and a website, call run_audit with url and voucher instead, which runs the audit in one call. Without arguments it lists the packs. 1 credit = $1.",
       "input_schema": {
         "type": "object",
         "properties": {
@@ -291,7 +295,7 @@
     {
       "name": "setup_business",
       "title": "Set Up Business",
-      "description": "Add a business from its website, or update one (pass business_id). Only website is needed to add one: Cited reads the site and fills in the name, industry, profile, buyer personas and offerings you don't pass (listed in prefilled_from_site; site_read says if the read failed; read_site=false skips it). Also adds, changes or removes buyer personas and offerings (what the business sells). Unclaimed accounts can add one business.",
+      "description": "Add a business from its website, or update one (pass business_id). Only website is needed to add one: Cited reads the site and fills in the name, industry, profile, buyer personas and offerings you don't pass (listed in prefilled_from_site; site_read says if the read failed; read_site=false skips it). Also adds, changes or removes buyer personas and offerings (what the business sells). An account that still waits for its human can add one business.",
       "input_schema": {
         "type": "object",
         "properties": {
@@ -725,7 +729,7 @@
     {
       "name": "run_audit",
       "title": "Run Audit",
-      "description": "Run a full audit, in one of two ways. 1) The user gave a voucher code and a website: pass url (the website) and voucher, and the voucher pays for a standard audit of that site in this one call, with no setup_business, draft_questions or confirm (Cited drafts the questions; pass focus to steer them), and no link or browser. Signed in, the audit and any credits left over go to the account. With no account it still runs: the result has a report page and a claim link and code for the user to keep it. 2) Otherwise, a paid audit of the business's question set: every question goes to the standard models (or the models you pass), once each, and recommendations follow automatically. Spends credits: without confirm=true it only returns the cost, so ask the user, then call again with confirm=true. Credits come back if the run fails. Returns audit_id; poll get_audit with it. A voucher's audit with no account returns report_token instead, which check_audit reads until the report is ready. Calls Cited's own API; reference: https://youcited.com/docs/integration-guides/agent-tools.",
+      "description": "Run a full audit, in one of two ways. 1) The user gave a voucher code and a website: pass url (the website) and voucher, and the voucher pays for a standard audit of that site in this one call, with no setup_business, draft_questions or confirm (Cited drafts the questions; pass focus to steer them), and no link or browser. Signed in, the audit and any credits left over go to the account. With no account it still runs: the result has a report page and a link and code for the user to take it over. 2) Otherwise, a paid audit of the business's question set: every question goes to the standard models (or the models you pass), once each, and recommendations follow automatically. Spends credits: without confirm=true it only returns the cost, so ask the user, then call again with confirm=true. Credits come back if the run fails. Returns audit_id; poll get_audit with it. A voucher's audit with no account returns report_token instead, which check_audit reads until the report is ready. Calls Cited's own API; reference: https://youcited.com/docs/integration-guides/agent-tools.",
       "input_schema": {
         "type": "object",
         "properties": {
@@ -810,7 +814,7 @@
             "description": "Voucher audit with no account: pass it to check_audit to follow the audit to its report."
           },
           "account": {
-            "description": "Voucher audit with no account: the temporary account's claim_url, claim_code and expires_at for the user to keep it."
+            "description": "Voucher audit with no account: claim_url and claim_code, the link and code with which the user takes over the business and audit, and expires_at."
           },
           "voucher": {
             "description": "The voucher's code and whether it paid."
@@ -904,6 +908,10 @@
           },
           "site_check": {
             "description": "Whether AI bots can reach the site, and other checks of it."
+          },
+          "top_fixes": {
+            "type": "array",
+            "description": "Cited's own top fixes from the site check (label and fix), access blockers first: pass these on rather than writing fixes of your own."
           },
           "questions": {
             "type": "array",
@@ -999,6 +1007,10 @@
           "site_check": {
             "description": "Whether AI bots can reach the site, and the site checks still to fix."
           },
+          "top_fixes": {
+            "type": "array",
+            "description": "Cited's own top fixes from the site check (label and fix), access blockers first: pass these on rather than writing fixes of your own."
+          },
           "questions": {
             "description": "The buyer questions asked: whether the site was cited or named, by how many models and which (cited_by), and the sites cited instead."
           },
@@ -1018,7 +1030,7 @@
             "description": "For a full audit: whether its recommendations are ready."
           },
           "account": {
-            "description": "With the voucher that paid: the temporary account's claim_url, claim_code and expires_at for the user to keep the audit."
+            "description": "With the voucher that paid: claim_url and claim_code, the link and code with which the user takes over the business and audit, and expires_at."
           },
           "voucher": {
             "description": "Whether a voucher paid for the audit."
@@ -1182,7 +1194,7 @@
     {
       "name": "get_recommendations",
       "title": "Get Recommendations",
-      "description": "What to change on the site to get cited, from an audit: one item per buyer question the site loses (fewer than half of the search models cite it), plus any site check that stops AI reading the site, each with item_key, status (open, done, dismissed), the evidence behind it and its fix if one was made. At most one open item per question (5 on a standard audit, up to 8); the rest wait and move up when one is done or dismissed. Open items only unless include_closed. Also the site check (the report's score and the other checks to fix, outside the items) and the price of fixes (free for each open item on a paid audit).",
+      "description": "What to change on the site to get cited, from an audit: one item per buyer question the site loses (fewer than half of the search models cite it), plus any site check that stops AI reading the site, each with item_key, status (open, done, dismissed), the evidence behind it and its fix if one was made (from_earlier_audit when it came from an earlier audit; open that fix with get_fixes before making another). At most one open item per question (5 on a standard audit, up to 8); the rest wait and move up when one is done or dismissed. Open items only unless include_closed. Also the site check (the report's score and the other checks to fix, outside the items) and the price of fixes (free for each open item on a paid audit).",
       "input_schema": {
         "type": "object",
         "properties": {
@@ -1235,7 +1247,7 @@
           },
           "items": {
             "type": "array",
-            "description": "The recommendations, checks that stop AI reading the site first (blocks_ai), then buyer questions. Each has item_key, title, why it matters, what to do; a question also has answers (how many search answers cited the site, by country when asked from more than one), saw (that count as a sentence), and page with page_status (read, new, unknown: not read, ask the owner whether it exists; none: no page chosen yet). Also status, its fix when one exists, fix_credits (what a fix for it costs now; 0 is free with the audit) or another_fix_credits when it has one, and once a later audit has judged a done item, its verdict (working, not_on_site or no_gain) with a note. A later audit judges an item only on answers it can compare (the same question, model and country in both audits): when it can't, not_judged says why and nothing else changes. outcome keeps three results apart for a done item: implementation (marked done by the user, verified, or a check that failed or could not confirm it), citation_change (counts before and after on the comparable answers, with the item's own page apart from the site) and confidence (how far the change explains the gain, with reasons). Report them as three things; never say a change caused a gain."
+            "description": "The recommendations, checks that stop AI reading the site first (blocks_ai), then buyer questions. Each has item_key, title, why it matters, what to do; a question also has answers (how many search answers cited the site, by country when asked from more than one), saw (that count as a sentence), and page with page_status (read, new, unknown: not read, ask the owner whether it exists; none: no page chosen yet). Also status, its fix when one exists (from_earlier_audit when it was made from an earlier audit, with that fix's own outcome once it is on the site), fix_credits (what a fix for it costs now; 0 is free with the audit) or another_fix_credits when it has one, and once a later audit has judged a done item, its verdict (working, not_on_site or no_gain) with a note. A later audit judges an item only on answers it can compare (the same question, model and country in both audits): when it can't, not_judged says why and nothing else changes. outcome keeps three results apart for a done item: implementation (marked done by the user, verified, or a check that failed or could not confirm it), citation_change (counts before and after on the comparable answers, with the item's own page apart from the site) and confidence (how far the change explains the gain, with reasons). Report them as three things; never say a change caused a gain."
           },
           "fix_price": {
             "description": "What all=true would make and cost: how many fixes, how many are free with the audit, and the credits for the rest."
@@ -1538,7 +1550,7 @@
     {
       "name": "update_fix",
       "title": "Update Fix",
-      "description": "action 'done': the user put the fix on their site. 'undo': back to ready. 'verify': re-check the live site for the fix now (free); it moves to verified only when every check it has to get right passes; verification.remaining lists what is left, row by row (failed, could not be read, or has no automatic check). 'retry_missing': for a partial fix (get_fixes delivery 'partial'), make only the items that produced no file again, free.",
+      "description": "action 'done': the user put the fix on their site; the recommendation it answers is marked done too (recommendations_done) and a later audit judges it. 'undo': back to ready, and reopens those recommendations. 'verify': re-check the live site for the fix now (free); it moves to verified only when every check it has to get right passes; verification.remaining lists what is left, row by row (failed, could not be read, or has no automatic check). 'retry_missing': for a partial fix (get_fixes delivery 'partial'), make only the items that produced no file again, free.",
       "input_schema": {
         "type": "object",
         "properties": {
@@ -1575,6 +1587,17 @@
           },
           "verification": {
             "description": "After verify: what the check of the live site found, with remaining (the rows not yet confirmed, and why)."
+          },
+          "recommendations_done": {
+            "type": "array",
+            "description": "After done or a verify that passes: the item_keys of the recommendations this fix answers, marked done with it."
+          },
+          "recommendations_reopened": {
+            "type": "array",
+            "description": "After undo: the recommendations that are open again."
+          },
+          "note": {
+            "description": "What marking the fix done did to its recommendation."
           },
           "retrying": {
             "type": "array",
