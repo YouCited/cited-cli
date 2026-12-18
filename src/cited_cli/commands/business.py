@@ -65,6 +65,20 @@ def setup(
         str | None, typer.Option("--country", help="Headquarters country (two letters)")
     ] = None,
     goal: Annotated[list[str] | None, typer.Option("--goal", help="Repeat for several")] = None,
+    discovery_channel: Annotated[
+        list[str] | None,
+        typer.Option("--discovery-channel", help="How buyers find it; repeat for several"),
+    ] = None,
+    success: Annotated[
+        str | None, typer.Option("--success", help="What success looks like for the business")
+    ] = None,
+    address: Annotated[
+        str | None, typer.Option("--address", help="With --id: street address")
+    ] = None,
+    city: Annotated[str | None, typer.Option("--city", help="With --id: city")] = None,
+    region: Annotated[
+        str | None, typer.Option("--region", help="With --id: state or region")
+    ] = None,
     persona: Annotated[
         list[str] | None, typer.Option("--persona", help="Add one: 'Name: description'")
     ] = None,
@@ -82,6 +96,10 @@ def setup(
     ] = None,
 ) -> None:
     """Add a business from its website, or update one with --id."""
+    if business_id is None and (address or city or region):
+        raise typer.BadParameter(
+            "--address, --city and --region change a saved business: add --id."
+        )
     args = clean(
         {
             "website": website,
@@ -97,6 +115,11 @@ def setup(
             "service_areas": service_areas,
             "headquarters_country": country,
             "goals": goal,
+            "discovery_channels": discovery_channel,
+            "success_definition": success,
+            "address": address,
+            "city": city,
+            "region": region,
             "personas": _people(persona, remove_persona),
             "offerings": _people(offering, remove_offering),
         }
