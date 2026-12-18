@@ -1,7 +1,7 @@
 {
   "name": "cited",
   "title": "Cited",
-  "version": "af614d146715",
+  "version": "d6fdc0d1ab7e",
   "instructions": "Cited checks whether AI assistants (ChatGPT, Gemini, Claude, Google AI Mode) cite a website when buyers ask about what it sells, and what to change so they do. Start with account_status. free_audit needs no account. For a paid audit: agent_signup (or sign in), setup_business, draft_questions, quote_audit, then run_audit, get_audit, get_recommendations and generate_fixes. When the user gives a voucher code and a website, call run_audit with url and voucher: the voucher pays for a full audit in that one call. Purchases only return checkout links for the human to open.",
   "tools": [
     {
@@ -1227,14 +1227,18 @@
           },
           "counts": {
             "type": "object",
-            "description": "How many items are open, done, dismissed, with a fix, and waiting behind the open ones."
+            "description": "How many items are open, done, dismissed, with a fix, and waiting behind the open ones; questions already cited by half or more of the answers (working_questions) and questions with no usable answer (unanswered_questions)."
+          },
+          "unanswered_questions": {
+            "type": "array",
+            "description": "Buyer questions no search model gave a usable answer to on this audit. Nothing is known about them: don't call them missed, and don't advise a change for them. The next audit asks again."
           },
           "items": {
             "type": "array",
-            "description": "The recommendations: item_key, title, why it matters, what to do, status, its fix when one exists, and once a later audit has judged a done item, its verdict (working, not_on_site or no_gain) with a note."
+            "description": "The recommendations, checks that stop AI reading the site first (blocks_ai), then buyer questions. Each has item_key, title, why it matters, what to do; a question also has answers (how many search answers cited the site, by country when asked from more than one), saw (that count as a sentence), and page with page_status (read, new, unknown: not read, ask the owner whether it exists; none: no page chosen yet). Also status, its fix when one exists, fix_credits (what a fix for it costs now; 0 is free with the audit) or another_fix_credits when it has one, and once a later audit has judged a done item, its verdict (working, not_on_site or no_gain) with a note."
           },
           "fix_price": {
-            "description": "What generating fixes costs, and how many are still included."
+            "description": "What all=true would make and cost: how many fixes, how many are free with the audit, and the credits for the rest."
           },
           "site_check": {
             "type": "object",
@@ -1320,7 +1324,7 @@
     {
       "name": "generate_fixes",
       "title": "Generate Fixes",
-      "description": "Write the fix for recommendations: a draft of the page section for a buyer question, or the files and steps for a site check. Pass item_keys (up to 10) or all=true for every open item without a fix: free for open items on a paid audit, otherwise credits. Or site_checks=true for one fix covering every site check that doesn't pass, for one price. A call that would spend credits returns the price for the user to confirm (confirm=true) first.",
+      "description": "Write the fix for recommendations: a draft of the page section for a buyer question, or the files and steps for a site check. Pass item_keys (up to 10) or all=true for every open item without a fix: free once per open item on a paid audit, otherwise credits, and each item has its own price. An item that already has a fix gets that fix back unless regenerate=true. Or site_checks=true for one fix covering every site check that doesn't pass, for one price. A call that would spend credits returns the price for the user to confirm (confirm=true with max_credits and approval) first.",
       "input_schema": {
         "type": "object",
         "properties": {
@@ -1350,9 +1354,22 @@
             "type": "boolean",
             "description": "One fix for every site check to fix (one price)."
           },
+          "regenerate": {
+            "type": "boolean",
+            "description": "Make a new fix for item_keys that already have one. It costs credits."
+          },
           "confirm": {
             "type": "boolean",
-            "description": "The user agreed to the credits quoted."
+            "description": "The user agreed to the credits quoted. Paid work also needs max_credits and approval from that confirmation; without them nothing paid starts."
+          },
+          "max_credits": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "With confirm: the credits the user approved (from the confirmation). If the fixes now cost more, nothing is charged and the new price comes back to approve."
+          },
+          "approval": {
+            "type": "string",
+            "description": "With confirm: the approval from the confirmation the user agreed to. If the call would now make other fixes than the ones they saw, nothing is charged and the new price comes back to approve."
           }
         }
       },
@@ -1364,7 +1381,13 @@
             "description": "True when nothing was spent or started: show the user the price and call again with confirm=true once they agree."
           },
           "price": {
-            "description": "How many fixes, how many are included, and the credits to spend."
+            "description": "How many new fixes, how many are free with the audit, the credits to spend, and each item's own title and price (items)."
+          },
+          "approval": {
+            "description": "With confirmation_required: pass it back with confirm=true and max_credits, so only the fixes the user saw can be made."
+          },
+          "note": {
+            "description": "Why an item came back 'existing' instead of with a new fix."
           },
           "items": {
             "type": "array",
@@ -1471,6 +1494,14 @@
           },
           "verification": {
             "description": "The last check of the live site for this fix."
+          },
+          "owner_gaps": {
+            "type": "array",
+            "description": "With fix_id, a page draft: the facts in it only the owner can fill in or confirm. Never fill one in for them."
+          },
+          "ready_to_publish": {
+            "type": "boolean",
+            "description": "With fix_id, a page draft: false while it has owner gaps."
           },
           "next_step": {
             "description": "What to do next, in words, with the tool to call."
