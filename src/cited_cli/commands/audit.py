@@ -3,6 +3,7 @@ compare_audits and schedule_recheck."""
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from datetime import datetime
 from typing import Annotated, Any
 
@@ -382,6 +383,55 @@ def _voucher(data: dict[str, Any], console: Console) -> None:
         console.print(f"→ Check on it: {check}", markup=False)
 
 
+# The three report types (YouCited/cited plan 2026-12-19): get_audit and
+# check_audit take report and format
+ReportOpt = Annotated[
+    str | None,
+    typer.Option(
+        "--report",
+        help="executive, plan (the Action Plan) or advanced (everything in one file). "
+        "A free audit has executive only.",
+    ),
+]
+FormatOpt = Annotated[
+    str,
+    typer.Option("--format", help="With --report: markdown (default) or fields"),
+]
+SaveOpt = Annotated[
+    str | None,
+    typer.Option("--save", help="With --report: write the Markdown to this file"),
+]
+
+
+def _report_args(report: str | None, fmt: str) -> dict[str, Any]:
+    if not report:
+        return {}
+    if report not in ("executive", "plan", "advanced"):
+        raise typer.BadParameter("executive, plan or advanced", param_hint="--report")
+    if fmt not in ("markdown", "fields"):
+        raise typer.BadParameter("markdown or fields", param_hint="--format")
+    return {"report": report, "format": fmt}
+
+
+def _report_out(save: str | None) -> Callable[[dict[str, Any], Console], None]:
+    """Prints a report type: Markdown as it is (or into --save), fields as a
+    table."""
+
+    def _show(data: dict[str, Any], console: Console) -> None:
+        text = data.get("markdown")
+        if not isinstance(text, str):
+            render(data.get("report") or data, console)
+            return
+        if save:
+            with open(save, "w", encoding="utf-8") as fh:
+                fh.write(text)
+            console.print(f"Saved the {data.get('report_type')} report to {save}")
+            return
+        console.print(text, markup=False, highlight=False, soft_wrap=True)
+
+    return _show
+
+
 def _by_token(data: dict[str, Any], console: Console) -> None:
     """``cited audit check``: a voucher's full audit, or a free one."""
     (_voucher if data.get("audit_type") == "full" else _free)(data, console)
@@ -533,13 +583,22 @@ def check(
         typer.Option("--voucher", help="The voucher that paid, to get the code to keep it"),
     ] = None,
     wait: Annotated[bool, typer.Option("--wait", help="Wait until it finishes")] = False,
+    report: ReportOpt = None,
+    fmt: FormatOpt = "markdown",
+    save: SaveOpt = None,
 ) -> None:
     """Follow an audit that has no account, by its report token. No login needed.
 
     The token comes from `cited audit run --site ... --voucher ...` or
     `cited audit free`. It only reads: nothing starts and nothing is charged.
+    With --report, a finished audit's Executive Report, Action Plan or
+    Advanced Report.
     """
     args = clean({"report_token": report_token, "voucher": voucher})
+    wanted = _report_args(report, fmt)
+    if wanted and not wait:
+        run(ctx, "check_audit", {**args, **wanted}, _report_out(save))
+        return
     if not wait:
         run(ctx, "check_audit", args, _by_token)
         return
@@ -551,6 +610,9 @@ def check(
         interval=2.0,
         timeout=1800.0,
     )
+    if wanted and result.get("status") == "completed":
+        run(ctx, "check_audit", {**args, **wanted}, _report_out(save))
+        return
     print_result(result, out, human_formatter=_by_token)
 
 
@@ -566,8 +628,29 @@ def get(
     answers: Annotated[bool, typer.Option("--answers", help="Full AI answers")] = False,
     wait: Annotated[bool, typer.Option("--wait", help="Wait until it finishes")] = False,
     limit: Annotated[int | None, typer.Option("--limit")] = None,
+    report: ReportOpt = None,
+    fmt: FormatOpt = "markdown",
+    save: SaveOpt = None,
 ) -> None:
-    """List audits, or one audit's status and report."""
+    """List audits, or one audit's status and report.
+
+    With --report, a finished audit's Executive Report, Action Plan or Advanced
+    Report (`--report advanced --save report.md` for everything in one file).
+    """
+    wanted = _report_args(report, fmt)
+    if wanted:
+        if not audit_id:
+            raise typer.BadParameter("--report needs an audit id", param_hint="--report")
+        if wait:
+            poll(
+                ctx, "get_audit", {"audit_id": audit_id},
+                done=lambda r: r.get("status") not in _RUNNING,
+                next_args=lambda r: {"audit_id": audit_id},
+                interval=30.0,
+                timeout=1800.0,
+            )
+        run(ctx, "get_audit", {"audit_id": audit_id, **wanted}, _report_out(save))
+        return
     args = clean(
         {"audit_id": audit_id, "business_id": business, "question": question,
          "include_answers": answers, "limit": limit}

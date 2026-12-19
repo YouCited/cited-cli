@@ -306,6 +306,7 @@ cited audit questions -q "Best WMS for small warehouses?" -q "..."   # replace t
 cited audit quote
 cited audit run                             # shows the price and asks; --yes to skip
 cited audit get --wait                      # status, then the report
+cited audit get AUDIT_ID --report advanced --save report.md   # everything in one file
 
 # Have a voucher? It pays for a full audit of a site in one step, with or without an account
 cited audit run --site example.com --voucher CITED-XXXX-XXXX-XXXX
@@ -373,7 +374,9 @@ cited audit quote [-m MODEL ...]
 cited audit run [-m MODEL ...] [--engine ...] [--country CC] [--max-credits N] [--yes]
 cited audit run --site URL --voucher CODE [--focus TEXT] [--yes]
 cited audit get [AUDIT_ID] [--question N] [--answers] [--wait] [--limit N]
+cited audit get AUDIT_ID --report executive|plan|advanced [--format markdown|fields] [--save FILE]
 cited audit check TOKEN [--voucher CODE] [--wait]   # a voucher or free audit, no login
+cited audit check TOKEN --report executive [--save FILE]   # plan and advanced: a voucher's audit
 cited audit compare AUDIT_ID [--baseline ID]
 cited audit schedule [--every DAYS | --off] [--email/--no-email] [--webhook URL]
 
