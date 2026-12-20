@@ -16,4 +16,6 @@ Follow the geo-audit skill: `account_status` first, the free audit when there is
 
 If the user gives a voucher code and a website, call `run_audit` with `url` and `voucher` instead: the voucher pays for a full audit in that one call (see "Audit paid by a voucher" in the geo-audit skill).
 
+Once it finishes, the user can have the Executive Report, the Action Plan or the Advanced Report: `get_audit` (or `check_audit`) with `report` and `format="markdown"` returns one as a file to save or forward.
+
 After showing results, offer the geo-recommend workflow for the fixes.
