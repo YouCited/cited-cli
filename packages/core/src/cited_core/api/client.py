@@ -176,14 +176,14 @@ class CitedClient:
         response = self._client.get(path, **kwargs)
         return self._handle_response(response)
 
-    def get_bytes(
+    def get_raw(
         self,
         path: str,
         params: dict[str, Any] | None = None,
         timeout: float | None = None,
-    ) -> bytes:
-        """GET a file (a report PDF, say) as bytes. Errors raise
-        ``CitedAPIError`` the way :meth:`get` does."""
+    ) -> httpx.Response:
+        """GET that returns the raw httpx.Response (a report PDF, say, which
+        can answer 202 while it is made). Errors raise ``CitedAPIError``."""
         kwargs: dict[str, Any] = {"params": params}
         if timeout is not None:
             kwargs["timeout"] = timeout
@@ -191,7 +191,7 @@ class CitedClient:
         if not response.is_success:
             self._handle_response(response)
         self._record_notice(response)
-        return response.content
+        return response
 
     def post(
         self,

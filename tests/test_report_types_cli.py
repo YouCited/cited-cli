@@ -453,3 +453,46 @@ def test_parts_from_a_server_without_revisions_still_join(runner, cli_app, creds
     assert result.exit_code == 0, result.output
     assert json.loads(result.stdout)["markdown"] == PARTS[0] + PARTS[1]
     assert "revision" not in calls[1]
+
+
+def test_pdf_still_being_made_is_waited_for(runner, cli_app, creds, tmp_path, monkeypatch):
+    """A long report's PDF is made in the background: 202 + Retry-After
+    until it is ready (YouCited/cited pdf_store)."""
+    slept: list[float] = []
+    monkeypatch.setattr("cited_cli.utils.reports.time.sleep", slept.append)
+    path = tmp_path / "advanced.pdf"
+    with respx.mock:
+        route = respx.get(f"{API}/audit/job-1/report").mock(
+            side_effect=[
+                httpx.Response(202, json={"status": "preparing"}, headers={"Retry-After": "5"}),
+                httpx.Response(202, json={"status": "preparing"}, headers={"Retry-After": "5"}),
+                httpx.Response(200, content=PDF, headers={"content-type": "application/pdf"}),
+            ]
+        )
+        result = runner.invoke(
+            cli_app,
+            ["--env", "local", "--text", "audit", "get", "job-1", "--report", "advanced",
+             "--format", "pdf", "--save", str(path)],
+        )
+    assert result.exit_code == 0, result.output
+    assert route.call_count == 3 and slept == [5.0, 5.0]
+    assert path.read_bytes() == PDF
+    assert "making the Advanced Report PDF" in result.stderr
+
+
+def test_pdf_that_never_gets_ready_gives_up(runner, cli_app, creds, tmp_path, monkeypatch):
+    clock = iter(range(0, 10_000, 100))
+    monkeypatch.setattr("cited_cli.utils.reports.time.monotonic", lambda: next(clock))
+    monkeypatch.setattr("cited_cli.utils.reports.time.sleep", lambda s: None)
+    with respx.mock:
+        respx.get(f"{API}/audit/job-1/report").mock(
+            return_value=httpx.Response(202, json={"status": "preparing"})
+        )
+        result = runner.invoke(
+            cli_app,
+            ["--env", "local", "--json", "audit", "get", "job-1", "--report", "plan",
+             "--format", "pdf", "--save", str(tmp_path / "p.pdf")],
+        )
+    assert result.exit_code != 0
+    assert "still being made" in result.stderr
+    assert not (tmp_path / "p.pdf").exists()

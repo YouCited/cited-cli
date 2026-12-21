@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import json
 import re
+import time
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
@@ -40,8 +41,18 @@ FORMATS = ("markdown", "fields", "pdf")
 # A report that changes while its parts are read (its recommendations arrive,
 # say) is read again from part 1, at most this many more times
 RESTARTS = 3
-# Rendering the Advanced Report's PDF can take a while
+# One request for a PDF (the API answers within 30 seconds)
 PDF_TIMEOUT_S = 120.0
+# How long to wait for a PDF the API is still making
+PDF_WAIT_S = 300.0
+
+
+def _retry_after(response: Any) -> float:
+    try:
+        seconds = float(response.headers.get("retry-after") or 5)
+    except ValueError:
+        seconds = 5.0
+    return min(max(seconds, 1.0), 30.0)
 
 
 @dataclass(frozen=True)
@@ -187,10 +198,29 @@ def save_pdf(
         path = f"/free-audit/report/{quote(str(token), safe='')}/document"
     else:
         path = f"/audit/{quote(str(ids['audit_id']), safe='')}/report"
+    deadline = time.monotonic() + PDF_WAIT_S
     try:
-        data = client.get_bytes(
-            path, params={"type": req.report, "format": "pdf"}, timeout=PDF_TIMEOUT_S
-        )
+        while True:
+            response = client.get_raw(
+                path, params={"type": req.report, "format": "pdf"}, timeout=PDF_TIMEOUT_S
+            )
+            if response.status_code != 202:
+                data = response.content
+                break
+            # A long report's PDF is made in the background the first time
+            # (YouCited/cited pdf_store): ask again after Retry-After
+            if time.monotonic() >= deadline:
+                fail(
+                    {
+                        "error": f"The {req.title} PDF is still being made. "
+                        "Try again in a minute.",
+                        "error_type": "pdf_not_ready",
+                    },
+                    503,
+                    out,
+                )
+            _progress(out, f"Cited is making the {req.title} PDF...")
+            time.sleep(_retry_after(response))
     except CitedAPIError as e:
         handle_api_error(e, out.json_mode)
         return
