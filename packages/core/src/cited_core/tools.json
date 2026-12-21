@@ -1,7 +1,7 @@
 {
   "name": "cited",
   "title": "Cited",
-  "version": "9d1c879d488c",
+  "version": "954657a03e1d",
   "instructions": "Cited checks whether AI assistants (ChatGPT, Gemini, Claude, Google AI Mode) cite a website when buyers ask about what it sells, and what to change so they do. Start with account_status. free_audit needs no account. For a paid audit: agent_signup (or sign in), setup_business, draft_questions, quote_audit, then run_audit, get_audit, get_recommendations and generate_fixes. When the user gives a voucher code and a website, call run_audit with url and voucher: the voucher pays for a full audit in that one call. Never buy credits without the user's yes. With a card saved on the account, buy_credits first returns the price and the card, and charges that card only when called again with confirm=true after the user agrees; with no saved card it returns a checkout link for the human to open.",
   "tools": [
     {
@@ -295,7 +295,7 @@
     {
       "name": "setup_business",
       "title": "Set Up Business",
-      "description": "Add a business from its website, or update one (pass business_id). Only website is needed to add one: Cited reads the site and fills in the name, industry, profile, buyer personas and offerings you don't pass (listed in prefilled_from_site; site_read says if the read failed; read_site=false skips it). Also adds, changes or removes buyer personas and offerings (what the business sells). An account that still waits for its human can add one business.",
+      "description": "Add a business from its website, or update one (pass business_id). Adding takes two calls. First call with the website: Cited reads the site and returns a proposal (name, industry, profile, goals, buyer personas, offerings; guessed lists the answers it guessed) and saves nothing. Show it to the person, then call again with the website, their corrections and confirm=true to add it. Updating (business_id) saves at once and also adds, changes or removes buyer personas and offerings (what the business sells). A business a free or voucher audit filled in from its site (profile_confirmed false) is the exception: with its business_id and no confirm you get its answers as a proposal to show the person, and confirm=true saves their corrections and confirms it. read_site=false skips the read. An account that still waits for its human can add one business.",
       "input_schema": {
         "type": "object",
         "properties": {
@@ -310,6 +310,14 @@
           "read_site": {
             "type": "boolean",
             "description": "Adding only: fill in what you don't pass from the website (default true)."
+          },
+          "from_card": {
+            "type": "boolean",
+            "description": "Set by Cited's review card; agents leave it out."
+          },
+          "confirm": {
+            "type": "boolean",
+            "description": "Adding: true adds the business, after the person said the proposal (with their corrections) is right; without it, only the proposal comes back. Also confirms a business a free or voucher audit filled in from its site (get_business says profile_confirmed false)."
           },
           "name": {
             "type": "string"
@@ -381,13 +389,15 @@
             "type": "array",
             "items": {
               "type": "string"
-            }
+            },
+            "description": "Usually some of: Increase sales, Generate leads, Build brand awareness, Enter new markets, Launch new product, Improve online visibility."
           },
           "discovery_channels": {
             "type": "array",
             "items": {
               "type": "string"
-            }
+            },
+            "description": "Where customers find it. Usually some of: Google Search, AI tools (ChatGPT, Perplexity, etc.), Social media, Marketplaces, Industry directories."
           },
           "success_definition": {
             "type": "string"
@@ -470,11 +480,48 @@
         "properties": {
           "created": {
             "type": "boolean",
-            "description": "True when a business was added, false when updated."
+            "description": "True when a business was added; false when updated or only proposed."
+          },
+          "confirmation_required": {
+            "type": "boolean",
+            "description": "True when nothing was saved: show the proposal, then call again with confirm=true."
+          },
+          "proposal": {
+            "type": "object",
+            "description": "The answers Cited would save for a new business (from the site and what you passed), with its offerings and personas."
+          },
+          "guessed": {
+            "type": "array",
+            "description": "Answers in the proposal that are guesses."
+          },
+          "review_url": {
+            "description": "youcited.com's add-business form, opened on this website."
+          },
+          "from_site": {
+            "type": "array",
+            "description": "Answers in the proposal read from the site."
+          },
+          "site_read": {
+            "description": "How much of the site was read: site, page_tags or none."
+          },
+          "existing_business": {
+            "type": "object",
+            "description": "The account's business for this website, which was not added again."
           },
           "business": {
             "type": "object",
             "description": "The business profile, with its id."
+          },
+          "business_id": {
+            "description": "The business filled in from its site that the proposal confirms."
+          },
+          "confirmed": {
+            "type": "boolean",
+            "description": "True when a business filled in from its site was confirmed."
+          },
+          "prefilled_from_site": {
+            "type": "array",
+            "description": "Answers taken from the site when added."
           },
           "personas": {
             "description": "The buyer personas after the change."
@@ -532,6 +579,18 @@
           "recent_audits": {
             "type": "array",
             "description": "Its latest audits, with ids and status."
+          },
+          "profile_confirmed": {
+            "type": "boolean",
+            "description": "False when a free or voucher audit filled the profile in from the site and the person hasn't confirmed it."
+          },
+          "suggested_offerings": {
+            "type": "array",
+            "description": "Unconfirmed: offerings the site suggested, not yet added."
+          },
+          "suggested_personas": {
+            "type": "array",
+            "description": "Unconfirmed: buyer personas the site suggested, not yet added."
           },
           "next_step": {
             "description": "What to do next, in words, with the tool to call."
