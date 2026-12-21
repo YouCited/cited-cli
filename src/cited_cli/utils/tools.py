@@ -61,15 +61,24 @@ def fail(result: dict[str, Any], status: int, out: OutputContext) -> None:
     handle_api_error(error, out.json_mode)
 
 
-def call(
+def try_call(
     ctx: typer.Context, name: str, args: dict[str, Any]
-) -> tuple[dict[str, Any], OutputContext]:
-    """Run a tool; on an error print it and exit. Returns ``(result, output)``."""
+) -> tuple[dict[str, Any], int, OutputContext]:
+    """Run a tool and return ``(result, http_status, output)``, errors included,
+    for a command that handles some errors itself."""
     out, client, env = tool_client(ctx, public=name in PUBLIC_TOOLS)
     try:
         result, status = run_tool(client, env, name, args)
     finally:
         client.close()
+    return result, status, out
+
+
+def call(
+    ctx: typer.Context, name: str, args: dict[str, Any]
+) -> tuple[dict[str, Any], OutputContext]:
+    """Run a tool; on an error print it and exit. Returns ``(result, output)``."""
+    result, status, out = try_call(ctx, name, args)
     if status >= 400:
         fail(result, status, out)
     return result, out
