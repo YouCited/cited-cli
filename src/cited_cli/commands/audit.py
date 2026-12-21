@@ -3,7 +3,6 @@ compare_audits and schedule_recheck."""
 
 from __future__ import annotations
 
-from collections.abc import Callable
 from datetime import datetime
 from typing import Annotated, Any
 
@@ -13,7 +12,15 @@ from rich.console import Console
 from cited_cli.output.formatter import OutputContext, print_result
 from cited_cli.output.tables import render_kv, render_table
 from cited_cli.utils.interactive import can_prompt
-from cited_cli.utils.tools import as_commands, call, clean, poll, render, run
+from cited_cli.utils.reports import (
+    ReportRequest,
+    fetch_report,
+    print_downloads,
+    report_request,
+    save_pdf,
+    show_report,
+)
+from cited_cli.utils.tools import as_commands, call, clean, fail, poll, render, run
 
 audit_app = typer.Typer(help="Free and paid AI visibility audits.", no_args_is_help=True)
 
@@ -93,6 +100,18 @@ def _focus(data: dict[str, Any], console: Console) -> None:
         )
 
 
+def _report_hint(data: dict[str, Any], console: Console, types: tuple[str, ...]) -> None:
+    """How to read a finished token audit's report types, and their PDFs."""
+    token = data.get("report_token")
+    if token and data.get("status") == "completed":
+        console.print(
+            f"Reports: cited audit check {token} --report {'|'.join(types)} "
+            "(add --format pdf for the PDF)",
+            markup=False,
+        )
+    print_downloads(data, console)
+
+
 def _free(data: dict[str, Any], console: Console) -> None:
     status = data.get("status")
     _focus(data, console)
@@ -155,6 +174,7 @@ def _free(data: dict[str, Any], console: Console) -> None:
         console.print(f"Report: {data['share_url']}", markup=False)
     if data.get("pdf_url"):
         console.print(f"PDF: {data['pdf_url']}", markup=False)
+    _report_hint(data, console, ("executive",))
     console.print(
         "A paid audit adds every engine and model, recommendations and fixes: cited status",
         markup=False,
@@ -363,6 +383,8 @@ def _voucher(data: dict[str, Any], console: Console) -> None:
         console.print(f"Report: {data['share_url']}", markup=False)
     if data.get("pdf_url"):
         console.print(f"PDF: {data['pdf_url']}", markup=False)
+    if data.get("status") == "completed":
+        _report_hint(data, console, ("executive", "plan", "advanced"))
     account = data.get("account")
     if isinstance(account, dict) and account.get("claim_url"):
         until = f" before {account['expires_at']}" if account.get("expires_at") else ""
@@ -384,7 +406,7 @@ def _voucher(data: dict[str, Any], console: Console) -> None:
 
 
 # The three report types (YouCited/cited plan 2026-12-19): get_audit and
-# check_audit take report and format
+# check_audit take report, format, part and revision (utils/reports.py)
 ReportOpt = Annotated[
     str | None,
     typer.Option(
@@ -395,41 +417,53 @@ ReportOpt = Annotated[
 ]
 FormatOpt = Annotated[
     str,
-    typer.Option("--format", help="With --report: markdown (default) or fields"),
+    typer.Option(
+        "--format",
+        help="With --report: markdown (default, the whole report), fields, or pdf "
+        "(saved to a file)",
+    ),
 ]
 SaveOpt = Annotated[
     str | None,
-    typer.Option("--save", help="With --report: write the Markdown to this file"),
+    typer.Option(
+        "--save",
+        help="With --report: write it to this file (a PDF goes to cited-<report>-<id>.pdf "
+        "without one)",
+    ),
+]
+PartOpt = Annotated[
+    int | None,
+    typer.Option(
+        "--part",
+        min=1,
+        help="With --report: only this part of a long Markdown report "
+        "(without it, every part is read and joined)",
+    ),
+]
+RevisionOpt = Annotated[
+    str | None,
+    typer.Option("--revision", help="With --part 2 or later: the revision part 1 gave"),
 ]
 
 
-def _report_args(report: str | None, fmt: str) -> dict[str, Any]:
-    if not report:
-        return {}
-    if report not in ("executive", "plan", "advanced"):
-        raise typer.BadParameter("executive, plan or advanced", param_hint="--report")
-    if fmt not in ("markdown", "fields"):
-        raise typer.BadParameter("markdown or fields", param_hint="--format")
-    return {"report": report, "format": fmt}
+def _report(
+    ctx: typer.Context,
+    tool: str,
+    ids: dict[str, Any],
+    req: ReportRequest,
+    save: str | None,
+    command: str,
+) -> None:
+    """Read one report type and print or save it."""
+    if req.fmt == "pdf":
+        save_pdf(ctx, ids, req, save)
+        return
+    data, out = fetch_report(ctx, tool, ids, req)
 
+    def _next_part(number: int, revision: str) -> str:
+        return f"{command} --report {req.report} --part {number} --revision {revision}"
 
-def _report_out(save: str | None) -> Callable[[dict[str, Any], Console], None]:
-    """Prints a report type: Markdown as it is (or into --save), fields as a
-    table."""
-
-    def _show(data: dict[str, Any], console: Console) -> None:
-        text = data.get("markdown")
-        if not isinstance(text, str):
-            render(data.get("report") or data, console)
-            return
-        if save:
-            with open(save, "w", encoding="utf-8") as fh:
-                fh.write(text)
-            console.print(f"Saved the {data.get('report_type')} report to {save}")
-            return
-        console.print(text, markup=False, highlight=False, soft_wrap=True)
-
-    return _show
+    show_report(data, out, req, save, _next_part)
 
 
 def _by_token(data: dict[str, Any], console: Console) -> None:
@@ -549,7 +583,17 @@ def _get(data: dict[str, Any], console: Console) -> None:
         )
         console.print("One question's answers: cited audit get <audit_id> --question <#>")
     _top_fixes(data, console)
-    console.print("Full report: cited --json audit get <audit_id>")
+    audit_id = data.get("audit_id") or data.get("job_id") or "<audit_id>"
+    types = (data.get("reports") or {}).get("types") if isinstance(
+        data.get("reports"), dict
+    ) else None
+    names = "|".join(t for t in types or ("executive", "plan", "advanced") if isinstance(t, str))
+    console.print(
+        f"Reports: cited audit get {audit_id} --report {names} "
+        "(add --format pdf for the PDF)",
+        markup=False,
+    )
+    print_downloads(data, console)
     recs = data.get("recommendations") or {}
     if recs.get("next_step"):
         console.print(f"→ {as_commands(recs['next_step'])}", markup=False)
@@ -586,18 +630,22 @@ def check(
     report: ReportOpt = None,
     fmt: FormatOpt = "markdown",
     save: SaveOpt = None,
+    part: PartOpt = None,
+    revision: RevisionOpt = None,
 ) -> None:
     """Follow an audit that has no account, by its report token. No login needed.
 
     The token comes from `cited audit run --site ... --voucher ...` or
     `cited audit free`. It only reads: nothing starts and nothing is charged.
     With --report, a finished audit's Executive Report, Action Plan or
-    Advanced Report.
+    Advanced Report (a free audit has the Executive Report only), as the whole
+    Markdown file, as fields, or as a PDF.
     """
     args = clean({"report_token": report_token, "voucher": voucher})
-    wanted = _report_args(report, fmt)
+    wanted = report_request(report, fmt, part, revision)
+    command = f"cited audit check {report_token}"
     if wanted and not wait:
-        run(ctx, "check_audit", {**args, **wanted}, _report_out(save))
+        _report(ctx, "check_audit", {"report_token": report_token}, wanted, save, command)
         return
     if not wait:
         run(ctx, "check_audit", args, _by_token)
@@ -611,9 +659,24 @@ def check(
         timeout=1800.0,
     )
     if wanted and result.get("status") == "completed":
-        run(ctx, "check_audit", {**args, **wanted}, _report_out(save))
+        _report(ctx, "check_audit", {"report_token": report_token}, wanted, save, command)
         return
     print_result(result, out, human_formatter=_by_token)
+
+
+def _newest_finished(ctx: typer.Context, business: str | None) -> str:
+    """The newest finished audit (of --business), for --report with no id."""
+    listed, out = call(ctx, "get_audit", clean({"business_id": business}))
+    for audit in listed.get("audits") or []:
+        if isinstance(audit, dict) and audit.get("status") == "completed":
+            return str(audit["audit_id"])
+    fail(
+        {"error": "No finished audit yet. Run one with: cited audit run",
+         "error_type": "no_audit"},
+        404,
+        out,
+    )
+    raise AssertionError("unreachable")  # fail() exits
 
 
 @audit_app.command("get")
@@ -631,16 +694,20 @@ def get(
     report: ReportOpt = None,
     fmt: FormatOpt = "markdown",
     save: SaveOpt = None,
+    part: PartOpt = None,
+    revision: RevisionOpt = None,
 ) -> None:
     """List audits, or one audit's status and report.
 
     With --report, a finished audit's Executive Report, Action Plan or Advanced
-    Report (`--report advanced --save report.md` for everything in one file).
+    Report (of the newest finished audit when no id is given): the whole
+    Markdown file (a long report is read in parts and joined), fields, or a
+    PDF (`--report advanced --format pdf`).
     """
-    wanted = _report_args(report, fmt)
+    wanted = report_request(report, fmt, part, revision)
     if wanted:
         if not audit_id:
-            raise typer.BadParameter("--report needs an audit id", param_hint="--report")
+            audit_id = _newest_finished(ctx, business)
         if wait:
             poll(
                 ctx, "get_audit", {"audit_id": audit_id},
@@ -649,7 +716,10 @@ def get(
                 interval=30.0,
                 timeout=1800.0,
             )
-        run(ctx, "get_audit", {"audit_id": audit_id, **wanted}, _report_out(save))
+        _report(
+            ctx, "get_audit", {"audit_id": audit_id}, wanted, save,
+            f"cited audit get {audit_id}",
+        )
         return
     args = clean(
         {"audit_id": audit_id, "business_id": business, "question": question,

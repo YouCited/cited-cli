@@ -63,6 +63,32 @@ def test_free_audit(runner, cli_app):
     assert data["questions"]
 
 
+def test_free_audit_executive_report_in_every_format(runner, cli_app, tmp_path):
+    """A free audit has the Executive Report: as Markdown, fields and a PDF,
+    by its report token with no login. The other two need a paid audit."""
+    token = cited(runner, cli_app, "audit", "free", FREE_AUDIT_DOMAIN)["report_token"]
+    markdown = cited(runner, cli_app, "audit", "check", token, "--report", "executive")
+    assert markdown["markdown"].lstrip().startswith("#")
+    assert markdown["revision"]
+    assert [d["type"] for d in markdown["downloads"]] == ["executive"]
+    fields = cited(
+        runner, cli_app, "audit", "check", token, "--report", "executive", "--format", "fields"
+    )
+    assert fields["report"]["type"] == "executive"
+    pdf = tmp_path / "executive.pdf"
+    saved = cited(
+        runner, cli_app, "audit", "check", token, "--report", "executive",
+        "--format", "pdf", "--save", str(pdf),
+    )
+    assert saved["bytes"] > 1000 and pdf.read_bytes().startswith(b"%PDF")
+    for report in ("plan", "advanced"):
+        refused = runner.invoke(
+            cli_app, ["--env", "prod", "--json", "audit", "check", token, "--report", report]
+        )
+        assert refused.exit_code != 0
+        assert "paid audit" in refused.stderr
+
+
 def test_docs_search(runner, cli_app):
     data = cited(runner, cli_app, "docs", "search", "credits")
     assert any(r["path"] == "getting-started/credits-and-pricing" for r in data["results"])
@@ -90,8 +116,12 @@ async def test_cited_mcp_over_stdio(anyio_backend, tmp_path):
     params = StdioServerParameters(command=command, env=env)
     async with stdio_client(params) as (read, write), ClientSession(read, write) as session:
         await session.initialize()
-        names = [t.name for t in (await session.list_tools()).tools]
-        assert "free_audit" in names and "login" in names
+        tools = {t.name: t for t in (await session.list_tools()).tools}
+        assert "free_audit" in tools and "login" in tools
+        # Long reports come in parts on one revision (YouCited/cited #638, #640)
+        for name in ("get_audit", "check_audit"):
+            properties = tools[name].input_schema["properties"]
+            assert {"report", "format", "part", "revision"} <= set(properties)
         result = await session.call_tool("search_docs", {"query": "credits"})
         assert not result.is_error
         assert result.structured_content["results"]
@@ -120,6 +150,50 @@ def test_business_and_audits(runner, cli_app, smoke_business):
         if result.exit_code != 0:
             error_code = json.loads(result.stderr).get("error_code")
             assert error_code in {"no_audit", "no_recommendations"}, result.output
+
+
+# get_audit returns a Markdown report longer than this in parts
+REPORT_PART_CHARS = 30_000
+
+
+def test_three_reports_of_a_paid_audit(runner, cli_app, smoke_business, tmp_path):
+    """The test account's newest finished audit: each report type as the whole
+    Markdown file (a long one read in parts and joined), as fields and as a PDF."""
+    audits = cited(runner, cli_app, "audit", "get", "--business", smoke_business)["audits"]
+    done = [a for a in audits if a.get("status") == "completed"]
+    if not done:
+        pytest.skip("The test account has no finished audit yet")
+    audit_id = str(done[0]["audit_id"])
+    whole: dict[str, str] = {}
+    for report in ("executive", "plan", "advanced"):
+        markdown = cited(runner, cli_app, "audit", "get", audit_id, "--report", report)
+        text = markdown["markdown"]
+        assert text.strip(), report
+        assert "part" not in markdown and markdown["revision"]
+        if len(text) > REPORT_PART_CHARS:
+            assert markdown["parts"] > 1
+        whole[report] = text
+        fields = cited(
+            runner, cli_app, "audit", "get", audit_id, "--report", report, "--format", "fields"
+        )
+        assert fields["report"]["type"] == report
+        pdf = tmp_path / f"{report}.pdf"
+        cited(
+            runner, cli_app, "audit", "get", audit_id, "--report", report,
+            "--format", "pdf", "--save", str(pdf),
+        )
+        assert pdf.read_bytes().startswith(b"%PDF"), report
+    first = cited(
+        runner, cli_app, "audit", "get", audit_id, "--report", "advanced", "--part", "1"
+    )
+    assert whole["advanced"].startswith(first["markdown"])
+    if first.get("parts", 1) > 1:
+        later = runner.invoke(
+            cli_app,
+            ["--env", "prod", "--json", "audit", "get", audit_id, "--report", "advanced",
+             "--part", "2", "--revision", "not-the-revision"],
+        )
+        assert later.exit_code != 0 and "changed" in later.stderr
 
 
 def test_audit_run_only_quotes_without_confirm(runner, cli_app, smoke_business):

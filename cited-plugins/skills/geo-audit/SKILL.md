@@ -54,7 +54,7 @@ Every finished audit can be read as one report document, the same one the web pa
 - `report="plan"`: the Action Plan, a list of tasks. Each task has its page, owner, effort, the changes to make, the facts only the owner can confirm and how the next audit checks it. `start_here` is the first task. Give it to whoever edits the site.
 - `report="advanced"`: everything in one document: every question, every answer and every task.
 
-`format="markdown"` returns the whole report as one Markdown file: save it or show it as it is, without rewording it or changing its numbers. `format="fields"` (the default) returns the same report as data. Reading a report starts nothing and never charges.
+`format="markdown"` returns the report as Markdown: save it or show it as it is, without rewording it or changing its numbers. A long report (often the Advanced Report) comes in parts: the result has `part`, `parts` and `revision`. Call again with the same arguments, the next `part` and that `revision` until the last part, then join the parts in order, as they are, for the whole file. If a later part is refused because the report changed (its recommendations arrived, say), start again from part 1. `format="fields"` (the default) returns the same report as data. `downloads`, when present, has a PDF and a Markdown link for each report, for the user to open. Reading a report starts nothing and never charges.
 
 ## How to read the results
 
