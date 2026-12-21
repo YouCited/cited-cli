@@ -1,7 +1,7 @@
 {
   "name": "cited",
   "title": "Cited",
-  "version": "fa038c2f6321",
+  "version": "9d1c879d488c",
   "instructions": "Cited checks whether AI assistants (ChatGPT, Gemini, Claude, Google AI Mode) cite a website when buyers ask about what it sells, and what to change so they do. Start with account_status. free_audit needs no account. For a paid audit: agent_signup (or sign in), setup_business, draft_questions, quote_audit, then run_audit, get_audit, get_recommendations and generate_fixes. When the user gives a voucher code and a website, call run_audit with url and voucher: the voucher pays for a full audit in that one call. Never buy credits without the user's yes. With a card saved on the account, buy_credits first returns the price and the card, and charges that card only when called again with confirm=true after the user agrees; with no saved card it returns a checkout link for the human to open.",
   "tools": [
     {
@@ -885,6 +885,15 @@
               "markdown"
             ],
             "description": "With report: 'fields' (default) or 'markdown', the whole report as one Markdown file."
+          },
+          "part": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "With report and format 'markdown': which part of a long report to return (the result says how many parts there are). Parts split between questions; read them in order for the whole report."
+          },
+          "revision": {
+            "type": "string",
+            "description": "With part 2 or later: the revision part 1 returned. If the report changed since (recommendations arrived, say), the call is refused so no part mixes two versions: start again from part 1."
           }
         }
       },
@@ -902,10 +911,27 @@
             "description": "With report and format 'fields': the report document (measures, questions, tasks, start_here, change, evidence)."
           },
           "markdown": {
-            "description": "With report and format 'markdown': the whole report as Markdown."
+            "description": "With report and format 'markdown': the report as Markdown, or one part of it when parts is over 1."
           },
           "format": {
             "description": "With report: 'markdown' when the report is Markdown text."
+          },
+          "part": {
+            "description": "With format 'markdown': which part this is (from 1)."
+          },
+          "parts": {
+            "description": "With format 'markdown': how many parts the report comes in; fetch each in order with part."
+          },
+          "revision": {
+            "description": "With format 'markdown': this rendering's fingerprint. Pass it with every later part; a report that changed is refused (start again)."
+          },
+          "downloads": {
+            "type": "array",
+            "description": "PDF and Markdown files of each report type a person can open: type, title, pdf, markdown. Only through the share link, and only while the owner has it on."
+          },
+          "card": {
+            "type": "object",
+            "description": "With report: what the report card shows (title, business, score, questions covered, where to start, the owner's app_url)."
           },
           "audits": {
             "type": "array",
@@ -944,7 +970,7 @@
           },
           "questions": {
             "type": "array",
-            "description": "One entry per question: number, question_id, status (cited, visible, missing, no_source, no_answer), models_answered, models_citing, the model names under cited_by, named_by, left_out_by, no_sources and no_answer, and cited_instead. no_source and no_answer are not misses."
+            "description": "One entry per question: number, question_id, status (cited, visible, missing, no_source, no_answer), models_answered, models_citing, the model names under cited_by, named_by (named in the text, no link), listed_by (showed a map listing, no link), read_by (read a page, no link), left_out_by, no_sources and no_answer, named (some answer's text names the site, apart from the status) and cited_instead. no_source and no_answer are not misses."
           },
           "question": {
             "type": "object",
@@ -1013,6 +1039,15 @@
               "markdown"
             ],
             "description": "With report: 'fields' (default) or 'markdown', the whole report as one Markdown file."
+          },
+          "part": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "With report and format 'markdown': which part of a long report to return (the result says how many parts there are). Parts split between questions; read them in order for the whole report."
+          },
+          "revision": {
+            "type": "string",
+            "description": "With part 2 or later: the revision part 1 returned. If the report changed since (recommendations arrived, say), the call is refused so no part mixes two versions: start again from part 1."
           }
         },
         "required": [
@@ -1033,10 +1068,23 @@
             "description": "With report and format 'fields': the report document (measures, questions, tasks, start_here, change, evidence)."
           },
           "markdown": {
-            "description": "With report and format 'markdown': the whole report as Markdown."
+            "description": "With report and format 'markdown': the report as Markdown, or one part of it when parts is over 1."
           },
           "format": {
             "description": "With report: 'markdown' when the report is Markdown text."
+          },
+          "part": {
+            "description": "With format 'markdown': which part this is (from 1)."
+          },
+          "parts": {
+            "description": "With format 'markdown': how many parts the report comes in; fetch each in order with part."
+          },
+          "revision": {
+            "description": "With format 'markdown': this rendering's fingerprint. Pass it with every later part; a report that changed is refused (start again)."
+          },
+          "downloads": {
+            "type": "array",
+            "description": "PDF and Markdown files of each report type this audit has (all three for a voucher's audit, the Executive Report for a free one): type, title, pdf, markdown."
           },
           "status": {
             "description": "pending, queued, processing or running while the work is going; completed or failed when it has ended."
@@ -1312,7 +1360,7 @@
           },
           "items": {
             "type": "array",
-            "description": "The recommendations, checks that stop AI reading the site first (blocks_ai), then buyer questions. Each has item_key, title, why it matters, what to do; a question also has answers (how many search answers cited the site, by country when asked from more than one), saw (that count as a sentence), and page with page_status (read, new, unknown: not read, ask the owner whether it exists; none: no page chosen yet). Also status, its fix when one exists (from_earlier_audit when it was made from an earlier audit, with that fix's own outcome once it is on the site), fix_credits (what a fix for it costs now; 0 is free with the audit) or another_fix_credits when it has one, and once a later audit has judged a done item, its verdict (working, not_on_site or no_gain) with a note. A later audit judges an item only on answers it can compare (the same question, model and country in both audits): when it can't, not_judged says why and nothing else changes. outcome keeps three results apart for a done item: implementation (marked done by the user, verified, or a check that failed or could not confirm it), citation_change (counts before and after on the comparable answers, with the item's own page apart from the site) and confidence (how far the change explains the gain, with reasons). Report them as three things; never say a change caused a gain."
+            "description": "The recommendations, checks that keep an AI crawler out first (blocks_ai), then buyer questions. Each has item_key, title, why it matters, what to do; a question also has answers (how many search answers cited the site, by country when asked from more than one), saw (that count as a sentence), and page with page_status (read, new, unknown: not read, ask the owner whether it exists; none: no page chosen yet). Items come in Cited's order (measured evidence only); tiebreak, only on an item the AI tiebreaker put ahead of one with the same evidence, gives the quote from the owner's page and its url. Also status, its fix when one exists (from_earlier_audit when it was made from an earlier audit, with that fix's own outcome once it is on the site), fix_credits (what a fix for it costs now; 0 is free with the audit) or another_fix_credits when it has one, and once a later audit has judged a done item, its verdict (working, not_on_site or no_gain) with a note. A later audit judges an item only on answers it can compare (the same question, model and country in both audits): when it can't, not_judged says why and nothing else changes. outcome keeps three results apart for a done item: implementation (marked done by the user, verified, or a check that failed or could not confirm it), citation_change (counts before and after on the comparable answers, with the item's own page apart from the site) and confidence (how far the change explains the gain, with reasons). Report them as three things; never say a change caused a gain."
           },
           "fix_price": {
             "description": "What all=true would make and cost: how many fixes, how many are free with the audit, and the credits for the rest."
