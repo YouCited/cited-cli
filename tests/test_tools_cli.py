@@ -58,17 +58,19 @@ def _cli(runner, cli_app, *args):
             ["business", "setup", "-w", "acme.com", "--persona", "Ops lead: buys tools"],
             "setup_business",
             {"website": "acme.com",
-             "personas": [{"name": "Ops lead", "description": "buys tools"}]},
+             "personas": [{"name": "Ops lead", "description": "buys tools"}],
+             "confirm": False},
         ),
         (
             ["business", "setup", "-w", "acme.com", "--no-read-site"],
             "setup_business",
-            {"website": "acme.com", "read_site": False},
+            {"website": "acme.com", "read_site": False, "confirm": False},
         ),
         (
             ["business", "setup", "--id", "b1", "--remove-offering", "o1"],
             "setup_business",
-            {"business_id": "b1", "offerings": [{"id": "o1", "remove": True}]},
+            {"business_id": "b1", "offerings": [{"id": "o1", "remove": True}],
+             "confirm": False},
         ),
         (["business", "get"], "get_business", {}),
         (["business", "get", "b1"], "get_business", {"business_id": "b1"}),
@@ -756,6 +758,104 @@ def test_human_output_names_commands_not_tools(runner, cli_app, tool_calls):
     assert result.exit_code == 0, result.output
     assert "cited audit questions" in result.output
     assert "draft_questions" not in result.output
+
+
+_PROPOSAL = {
+    "confirmation_required": True,
+    "created": False,
+    "proposal": {
+        "website": "https://dempseylinen.com",
+        "name": "Dempsey Linen",
+        "industry": "home_services",
+        "service_areas": "Chicago",
+        "goals": ["Generate leads"],
+        "offerings": [{"name": "Table linens"}],
+        "personas": [{"name": "Restaurant owner"}],
+    },
+    "guessed": ["goals"],
+    "site_read": "site",
+    "review_url": "https://youcited.com/app/businesses?add=https%3A%2F%2Fdempseylinen.com",
+    "next_step": "Nothing is saved yet.",
+}
+
+
+def _propose_then_add(calls):
+    if calls[-1][1].get("confirm") is True:
+        return {"created": True, "business": {"id": "b1", "name": "Dempsey Linen"},
+                "next_step": "Added. Call draft_questions to draft the buyer questions."}
+    return _PROPOSAL
+
+
+def test_business_setup_shows_the_answers_and_asks_before_adding(
+    runner, cli_app, tool_calls, monkeypatch
+):
+    calls, responses = tool_calls
+    monkeypatch.setattr("cited_cli.utils.interactive.is_interactive", lambda: True)
+    responses["setup_business"] = (200, _propose_then_add)
+    result = runner.invoke(
+        cli_app, ["--env", "local", "business", "setup", "-w", "dempseylinen.com"], input="y\n"
+    )
+    assert result.exit_code == 0, result.output
+    assert "Goals (guess)" in result.output and "Table linens" in result.output
+    assert "Add it?" in result.output and "Added Dempsey Linen" in result.output
+    first, second = calls
+    assert first[1] == {"website": "dempseylinen.com", "confirm": False}
+    # The answers shown are saved as shown, with no second read of the site
+    assert second[1]["confirm"] is True and second[1]["read_site"] is False
+    assert second[1]["name"] == "Dempsey Linen"
+    assert second[1]["offerings"] == [{"name": "Table linens"}]
+
+
+def test_business_setup_no_adds_nothing(runner, cli_app, tool_calls, monkeypatch):
+    calls, responses = tool_calls
+    monkeypatch.setattr("cited_cli.utils.interactive.is_interactive", lambda: True)
+    responses["setup_business"] = (200, _propose_then_add)
+    result = runner.invoke(
+        cli_app, ["--env", "local", "business", "setup", "-w", "dempseylinen.com"], input="n\n"
+    )
+    assert result.exit_code == 1
+    assert len(calls) == 1
+
+
+def test_business_setup_yes_adds_at_once_and_json_shows_the_proposal(
+    runner, cli_app, tool_calls
+):
+    calls, responses = tool_calls
+    responses["setup_business"] = (200, _propose_then_add)
+    result = runner.invoke(
+        cli_app, ["--env", "local", "business", "setup", "-w", "dempseylinen.com", "--yes"]
+    )
+    assert result.exit_code == 0, result.output
+    assert calls[-1][1]["confirm"] is True and len(calls) == 1
+    calls.clear()
+    result = _cli(runner, cli_app, "business", "setup", "-w", "dempseylinen.com")
+    assert result.exit_code == 0
+    assert json.loads(result.output)["confirmation_required"] is True
+    assert len(calls) == 1
+
+
+def test_business_setup_confirms_a_filled_in_business_by_its_id(
+    runner, cli_app, tool_calls, monkeypatch
+):
+    calls, responses = tool_calls
+    monkeypatch.setattr("cited_cli.utils.interactive.is_interactive", lambda: True)
+
+    def _respond(calls):
+        if calls[-1][1].get("confirm") is True:
+            return {"confirmed": True, "business": {"id": "b9", "name": "Dempsey Linen"},
+                    "next_step": "Confirmed."}
+        return {**_PROPOSAL, "business_id": "b9",
+                "proposal": {**_PROPOSAL["proposal"], "business_id": "b9"}}
+
+    responses["setup_business"] = (200, _respond)
+    result = runner.invoke(
+        cli_app, ["--env", "local", "business", "setup", "--id", "b9"], input="y\n"
+    )
+    assert result.exit_code == 0, result.output
+    assert "Confirm these answers?" in result.output
+    assert "Confirmed Dempsey Linen" in result.output
+    final = calls[-1][1]
+    assert final["business_id"] == "b9" and "website" not in final
 
 
 def test_business_setup_says_what_came_from_the_website(runner, cli_app, tool_calls):

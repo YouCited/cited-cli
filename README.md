@@ -236,7 +236,7 @@ The tools are defined once, in the Cited API. The hosted server at `mcp.youcited
 | `account_status` | `cited status` | Who is signed in, balance, businesses, prices, next step |
 | `search_docs` | `cited docs search` / `get` | Search or read the Cited docs (no login) |
 | `buy_credits` | `cited credits buy` | Buy a pack (saved card after you confirm, else a checkout link), a link for one audit, or redeem a voucher |
-| `setup_business` | `cited business setup` | Add a business from its website, or update it |
+| `setup_business` | `cited business setup` | Add a business from its website (shows the answers first; `--yes` adds at once), or update it |
 | `get_business` | `cited business get` | List businesses, or one business in full |
 | `get_agent_brief` | `cited business brief` | What to focus on next |
 | `draft_questions` | `cited audit questions` | Draft, extend or replace the buyer questions |
@@ -294,7 +294,7 @@ cited audit free acme.com
 
 # 2. Sign in (or `cited agent signup` for an agent) and add the business
 cited login
-cited business setup --website acme.com
+cited business setup --website acme.com   # shows what it read from the site, asks before adding
 cited business setup --id <business_id> --persona "Ops lead: runs a 20-person warehouse"
 
 # 3. Draft the buyer questions the audit asks, then review them
@@ -335,10 +335,10 @@ cited business brief
 
 ## Scripting
 
-Every command takes `--json` and prints the tool's result unchanged, so the JSON is the same shape an MCP client sees:
+Every command takes `--json` and prints the tool's result unchanged, so the JSON is the same shape an MCP client sees (commands that ask first, like `audit run` and `business setup`, need `--yes` to go ahead):
 
 ```bash
-BUSINESS=$(cited --json business setup --website acme.com | jq -r '.business.id')
+BUSINESS=$(cited --json business setup --website acme.com --yes | jq -r '.business.id')
 cited --json audit run -b "$BUSINESS" --yes | jq -r '.audit_id'
 cited --json recommend list | jq -r '.items[] | "\(.item_key)\t\(.title)"'
 ```
@@ -365,7 +365,7 @@ cited agent signup [--name] [--email] [--free-audit] ← Account + API key for a
 
 cited credits buy [PACK_ID] [--one-audit] [--voucher CODE] [--no-save-card] [--link] [--yes]
 
-cited business setup [--website URL | --id ID] [--name ...] [--persona "Name: desc"] ...
+cited business setup [--website URL | --id ID] [--name ...] [--persona "Name: desc"] [--yes] ...
 cited business get [BUSINESS_ID]
 cited business brief [-b ID]
 

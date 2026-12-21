@@ -270,6 +270,11 @@ def call(
     # A browser sign-in started earlier may have finished in the meantime.
     _finish_pending_login(session)
     session.client.last_notice = None
+    if name == "setup_business" and "confirm" not in arguments:
+        # Cited treats a `cited` client that sends no confirm as an older
+        # release and saves a new business at once. This release lets the
+        # agent show the person the proposal first, like the hosted server.
+        arguments = {**arguments, "confirm": False}
     result, status = run_tool(session.client, session.env, name, arguments, session.store)
     if session.client.last_notice and "notice" not in result:
         result["notice"] = session.client.last_notice
