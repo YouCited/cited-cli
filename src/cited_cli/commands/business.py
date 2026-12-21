@@ -7,8 +7,10 @@ from typing import Annotated, Any
 import typer
 from rich.console import Console
 
+from cited_cli.output.formatter import print_result
 from cited_cli.output.tables import render_kv, render_table
-from cited_cli.utils.tools import as_commands, clean, run
+from cited_cli.utils.interactive import can_prompt
+from cited_cli.utils.tools import as_commands, call, clean, run
 
 business_app = typer.Typer(help="Add and describe your business.", no_args_is_help=True)
 
@@ -26,9 +28,66 @@ def _people(values: list[str] | None, removals: list[str] | None) -> list[Any]:
     return items
 
 
+# Proposal answers, in the order they are shown, with their labels.
+_PROPOSAL_ROWS = (
+    ("name", "Name"),
+    ("website", "Website"),
+    ("industry", "Industry"),
+    ("offering_type", "Sells"),
+    ("one_line_description", "One-liner"),
+    ("primary_customer", "Main customer"),
+    ("problem_solved", "Problem solved"),
+    ("primary_market", "Market"),
+    ("service_areas", "Service areas"),
+    ("headquarters_country", "Country"),
+    ("goals", "Goals"),
+    ("discovery_channels", "Found through"),
+    ("success_definition", "Success in 6 months"),
+)
+
+
+def _proposal(data: dict[str, Any], console: Console) -> None:
+    """What Cited would save, before anything is saved."""
+    proposal = data.get("proposal") or {}
+    guessed = set(data.get("guessed") or [])
+    rows: dict[str, Any] = {}
+    for key, label in _PROPOSAL_ROWS:
+        value = proposal.get(key)
+        if value in (None, "", []):
+            continue
+        shown = ", ".join(map(str, value)) if isinstance(value, list) else str(value)
+        rows[f"{label} (guess)" if key in guessed else label] = shown
+    title = "Check these answers" if proposal.get("business_id") else "Not added yet"
+    render_kv(title, rows, console)
+    for kind, label in (("offerings", "Offering"), ("personas", "Persona")):
+        for item in proposal.get(kind) or []:
+            console.print(f"  {label}: {item.get('name')}", markup=False)
+    if data.get("site_read") in ("none", "page_tags"):
+        console.print("  Cited couldn't read much of the website.", markup=False)
+    if data.get("review_url"):
+        console.print(f"  Review on the web: {data['review_url']}", markup=False)
+
+
 def _setup(data: dict[str, Any], console: Console) -> None:
+    if data.get("confirmation_required"):
+        _proposal(data, console)
+        console.print("→ Run the same command with --yes to save it.", markup=False)
+        return
+    existing = data.get("existing_business")
+    if existing:
+        console.print(
+            f"Already added: {existing.get('name')} ({existing.get('id')})", markup=False
+        )
+        console.print(f"→ {as_commands(str(data.get('next_step') or ''))}", markup=False)
+        return
     business = data.get("business") or {}
-    verb = "Added" if data.get("created") else "Updated"
+    verb = (
+        "Added"
+        if data.get("created")
+        else "Confirmed"
+        if data.get("confirmed")
+        else "Updated"
+    )
     console.print(f"{verb} {business.get('name')} ({business.get('id')})", markup=False)
     filled = data.get("prefilled_from_site") or []
     if filled:
@@ -94,8 +153,16 @@ def setup(
             help="Adding: fill in what you don't pass from the website (default on)",
         ),
     ] = None,
+    yes: Annotated[
+        bool, typer.Option("--yes", "-y", help="Save without showing the answers first")
+    ] = False,
 ) -> None:
-    """Add a business from its website, or update one with --id."""
+    """Add a business from its website, or update one with --id.
+
+    Adding shows what Cited read from the website and asks before saving
+    (--yes saves at once). So does --id on a business a free or voucher audit
+    filled in that nobody has checked yet.
+    """
     if business_id is None and (address or city or region):
         raise typer.BadParameter(
             "--address, --city and --region change a saved business: add --id."
@@ -126,7 +193,31 @@ def setup(
     )
     if read_site is False:  # clean() drops False
         args["read_site"] = False
-    run(ctx, "setup_business", args, _setup)
+    # Always say: Cited saves at once for a `cited` client that sends no confirm
+    # (older releases), and proposes first otherwise.
+    result, out = call(ctx, "setup_business", {**args, "confirm": yes})
+    if result.get("confirmation_required") and not out.json_mode and can_prompt(out):
+        _proposal(result, out.console)
+        proposal = result.get("proposal") or {}
+        typer.confirm(
+            "Confirm these answers?" if proposal.get("business_id") else "Add it?",
+            abort=True,
+        )
+        result, out = call(ctx, "setup_business", _confirmed(args, proposal))
+    print_result(result, out, human_formatter=_setup)
+
+
+def _confirmed(args: dict[str, Any], proposal: dict[str, Any]) -> dict[str, Any]:
+    """The answers the person said yes to, saved as shown (no second read)."""
+    keep = {k: v for k, v in proposal.items() if v not in (None, "", [])}
+    if keep.get("business_id"):
+        keep.pop("website", None)
+    for kind in ("offerings", "personas"):
+        # Removals the person asked for (--remove-*) ride along
+        keep[kind] = list(proposal.get(kind) or []) + [
+            item for item in args.get(kind) or [] if item.get("remove")
+        ]
+    return {**keep, "confirm": True, "read_site": False}
 
 
 def _get(data: dict[str, Any], console: Console) -> None:

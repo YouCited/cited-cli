@@ -57,3 +57,25 @@ def test_login_with_force_drops_the_old_session(store):
     assert result["action_required"] is True
     assert store.get_token("local") is None
     assert session.client.token is None
+
+
+@respx.mock
+def test_setup_business_proposes_first_like_the_hosted_server(store):
+    """Cited saves at once for a `cited` client that sends no confirm (older
+    releases), so this one always says: the agent gets the proposal first."""
+    import json
+
+    sent: list[dict] = []
+
+    def _handler(request: httpx.Request) -> httpx.Response:
+        sent.append(json.loads(request.content))
+        return httpx.Response(200, json={"confirmation_required": True, "proposal": {}})
+
+    respx.post(f"{API}/agent/tools/setup_business").mock(side_effect=_handler)
+    session = _session(store)
+    call(session, "setup_business", {"website": "acme.com"})
+    call(session, "setup_business", {"website": "acme.com", "confirm": True})
+    assert sent == [
+        {"website": "acme.com", "confirm": False},
+        {"website": "acme.com", "confirm": True},
+    ]
