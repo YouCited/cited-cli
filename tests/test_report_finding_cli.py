@@ -143,6 +143,7 @@ def test_business_setup_sends_discovery_success_and_location(runner, cli_app, to
                 "address": "1 Main St",
                 "city": "Austin",
                 "region": "TX",
+                "confirm": False,
             },
         )
     ]
