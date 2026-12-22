@@ -1,7 +1,7 @@
 {
   "name": "cited",
   "title": "Cited",
-  "version": "3bcf04bf6207",
+  "version": "961fe1caa0e9",
   "instructions": "Cited checks whether AI assistants (ChatGPT, Gemini, Claude, Google AI Mode) cite a website when buyers ask about what it sells, and what to change so they do. Start with account_status. free_audit needs no account. For a paid audit: agent_signup (or sign in), setup_business, draft_questions, quote_audit, then run_audit, get_audit, get_recommendations and generate_fixes. When the user gives a voucher code and a website, call run_audit with url and voucher: the voucher pays for a full audit in that one call. Never buy credits without the user's yes. With a card saved on the account, buy_credits first returns the price and the card, and charges that card only when called again with confirm=true after the user agrees; with no saved card it returns a checkout link for the human to open.",
   "tools": [
     {
@@ -1694,7 +1694,7 @@
             "description": "With fix_id: true while a free retry of the missing items runs."
           },
           "files": {
-            "description": "With fix_id: the files to add or change, each with its path and content. In a list: how many files the fix has."
+            "description": "With fix_id: the files to add or change, each with its path and content; notice says why a file has no content. In a list: how many files the fix has."
           },
           "verification": {
             "description": "The last check of the live site for this fix."
