@@ -117,7 +117,7 @@ def test_styling_in_outside_text_is_printed_as_it_is(runner, cli_app, api, argv,
     replies[tool] = (200, body)
     result = _text(runner, cli_app, *argv)
     assert result.exit_code == 0, result.output
-    assert "[/b]" in result.output
+    assert "[/b]" in _said(result)
 
 
 def test_styling_in_an_error_does_not_crash(runner, cli_app, api):
@@ -125,7 +125,7 @@ def test_styling_in_an_error_does_not_crash(runner, cli_app, api):
     replies["get_audit"] = (400, {"error": f"No audit {TRICKY}", "status_code": 400})
     result = _text(runner, cli_app, "audit", "get", "a1")
     assert result.exit_code == 1
-    assert "[/b]" in result.output
+    assert "[/b]" in _said(result)
 
 
 # --- prices ------------------------------------------------------------------
@@ -154,7 +154,7 @@ def test_quiet_still_shows_the_price_before_asking(
     result = runner.invoke(
         cli_app, ["--env", "local", "--text", "--quiet", *argv], input="n\n"
     )
-    assert price in result.output
+    assert price in _said(result)
     assert result.exit_code == 1
     assert [c[1].get("confirm") for c in calls] == [None]
 
@@ -167,7 +167,7 @@ def test_the_same_pack_again_says_how_to_buy_one_more(runner, cli_app, api):
          "message": "call buy_credits again with confirm=true and buy_another=true."},
     )
     result = _text(runner, cli_app, "credits", "buy", "pack_20", "--yes")
-    assert "nothing was charged" in result.output and "--another" in result.output
+    assert "nothing was charged" in _said(result) and "--another" in _said(result)
     assert "buy_another" not in calls[0][1]
     _text(runner, cli_app, "credits", "buy", "pack_20", "--yes", "--another")
     assert calls[1][1] == {"pack_id": "pack_20", "confirm": True, "buy_another": True}
@@ -270,7 +270,7 @@ def test_a_running_audit_saves_no_report(runner, cli_app, api, tmp_path, fmt):
         "--save", str(target),
     )
     assert result.exit_code == 1
-    assert "running" in result.output and "cited audit get" in result.output
+    assert "running" in _said(result) and "cited audit get" in _said(result)
     assert not target.exists()
 
 
@@ -370,7 +370,7 @@ def test_the_brief_needs_no_id_with_one_business(runner, cli_app, api):
     )
     result = _text(runner, cli_app, "business", "brief")
     assert result.exit_code == 4
-    assert "b1" in result.output and "b2" in result.output
+    assert "b1" in _said(result) and "b2" in _said(result)
 
 
 # --- questions and alerts ----------------------------------------------------
@@ -383,7 +383,7 @@ def test_finishing_added_questions_keeps_the_add(runner, cli_app, api):
     said = _said(result)
     assert "cited audit questions --job j1 --add --business b1" in said
     result = _text(runner, cli_app, "audit", "questions", "--regenerate", "--no-wait")
-    assert "--add" not in result.output
+    assert "--add" not in _said(result)
 
 
 def test_alerts_alone_send_no_schedule(runner, cli_app, api):
