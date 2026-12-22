@@ -1,7 +1,7 @@
 {
   "name": "cited",
   "title": "Cited",
-  "version": "954657a03e1d",
+  "version": "3bcf04bf6207",
   "instructions": "Cited checks whether AI assistants (ChatGPT, Gemini, Claude, Google AI Mode) cite a website when buyers ask about what it sells, and what to change so they do. Start with account_status. free_audit needs no account. For a paid audit: agent_signup (or sign in), setup_business, draft_questions, quote_audit, then run_audit, get_audit, get_recommendations and generate_fixes. When the user gives a voucher code and a website, call run_audit with url and voucher: the voucher pays for a full audit in that one call. Never buy credits without the user's yes. With a card saved on the account, buy_credits first returns the price and the card, and charges that card only when called again with confirm=true after the user agrees; with no saved card it returns a checkout link for the human to open.",
   "tools": [
     {
@@ -231,6 +231,10 @@
           "confirm": {
             "type": "boolean",
             "description": "The user agreed to the price and card quoted: charge the saved card for pack_id."
+          },
+          "buy_another": {
+            "type": "boolean",
+            "description": "With confirm=true: the user wants one more of a pack this account bought in the last 10 minutes."
           },
           "use_saved_card": {
             "type": "boolean",
@@ -1308,7 +1312,7 @@
     {
       "name": "schedule_recheck",
       "title": "Schedule Re-check",
-      "description": "Re-run the business's question set on a schedule (every 7-90 days, default 30) and alert on citations gained or lost and score moves of 10+ points: in-app, by email, and to an optional webhook so an agent can react. Each re-check costs credits when it runs. off=true stops it.",
+      "description": "Re-run the business's question set on a schedule (every 7-90 days, default 30) and alert on citations gained or lost and score moves of 10+ points: in-app, by email, and to an optional webhook so an agent can react. Each re-check costs credits when it runs. off=true stops it. With only email_alerts or webhook_url it changes the alerts and leaves the schedule as it is.",
       "input_schema": {
         "type": "object",
         "properties": {
@@ -1319,7 +1323,8 @@
           "every_days": {
             "type": "integer",
             "minimum": 7,
-            "maximum": 90
+            "maximum": 90,
+            "description": "Starts the schedule, or changes its days."
           },
           "off": {
             "type": "boolean",
