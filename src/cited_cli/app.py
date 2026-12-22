@@ -20,6 +20,7 @@ from cited_cli.commands.recommend import recommend_app
 from cited_cli.commands.tools_cmd import tools_app
 from cited_cli.output.formatter import OutputContext, print_result
 from cited_core.config.manager import ConfigManager
+from cited_core.errors import UnknownEnvironmentError
 
 app = typer.Typer(
     name="cited",
@@ -86,6 +87,10 @@ def main_callback(
 
     config = ConfigManager()
     profile_name = profile or "default"
+    try:
+        config.get_environment(profile_name, env)
+    except UnknownEnvironmentError as e:
+        raise typer.BadParameter(str(e), param_hint="--env") from e
 
     # Resolve output format: --json/--text flags take precedence, then config, then default (text)
     if json_output:

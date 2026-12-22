@@ -43,6 +43,18 @@ def status(ctx: typer.Context) -> None:
     run(ctx, "account_status", {}, _status)
 
 
+def _bought(data: dict[str, Any], console: Console) -> None:
+    if data.get("already_bought"):
+        console.print(
+            "You bought this pack in the last 10 minutes, so nothing was charged now "
+            f"(balance {data.get('balance')}). For one more, run the command again with "
+            "--another.",
+            markup=False,
+        )
+        return
+    render(data, console)
+
+
 @credits_app.command("buy")
 def buy(
     ctx: typer.Context,
@@ -60,6 +72,14 @@ def buy(
         bool,
         typer.Option("--link", help="A checkout link even when a card is saved"),
     ] = False,
+    another: Annotated[
+        bool,
+        typer.Option(
+            "--another",
+            help="Buy one more of a pack bought in the last 10 minutes (otherwise it is "
+            "taken for the same purchase sent twice, and nothing is charged)",
+        ),
+    ] = False,
     yes: Annotated[
         bool, typer.Option("--yes", "-y", help="Charge the saved card without asking")
     ] = False,
@@ -68,9 +88,11 @@ def buy(
 
     With a card saved on the account, a pack is charged to it after you confirm
     (or with --yes). Otherwise you get a link: pay in the browser, then check
-    `cited status`.
+    `cited status`. The same pack twice within 10 minutes is charged once,
+    unless you add --another.
     """
-    args = clean({"pack_id": pack_id, "one_audit": one_audit, "voucher_code": voucher})
+    args = clean({"pack_id": pack_id, "one_audit": one_audit, "voucher_code": voucher,
+                  "buy_another": another})
     if no_save_card:
         args["save_card"] = False
     if link:
@@ -82,7 +104,9 @@ def buy(
         args["confirm"] = True
     result, out = call(ctx, "buy_credits", args)
     if result.get("confirmation_required") and not out.json_mode and can_prompt(out):
-        out.console.print(as_commands(str(result.get("message") or "")), markup=False)
+        out.prompt_console.print(
+            as_commands(str(result.get("message") or "")), markup=False
+        )
         typer.confirm("Charge the saved card?", abort=True)
         result, out = call(ctx, "buy_credits", {**args, "confirm": True})
-    print_result(result, out, human_formatter=render)
+    print_result(result, out, human_formatter=_bought)

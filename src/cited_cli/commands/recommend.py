@@ -8,6 +8,7 @@ import typer
 from rich.console import Console
 
 from cited_cli.output.tables import render_table
+from cited_cli.utils.client import default_business
 from cited_cli.utils.tools import as_commands, clean, run
 
 recommend_app = typer.Typer(help="What to change so AI cites you.", no_args_is_help=True)
@@ -25,7 +26,7 @@ def _list(data: dict[str, Any], console: Console) -> None:
         console.print(as_commands(str(data.get("next_step") or data["status"])), markup=False)
         return
     if data.get("headline"):
-        console.print(f"[bold]{data['headline']}[/bold]")
+        console.print(str(data["headline"]), style="bold", markup=False)
     if data.get("summary"):
         console.print(str(data["summary"]), markup=False)
     rows = []
@@ -95,6 +96,8 @@ def list_recommendations(
     ] = False,
 ) -> None:
     """The recommendations from an audit, with their status and fixes."""
+    if not audit and not run_id:
+        business = default_business(ctx, business)
     args = clean(
         {"audit_id": audit, "business_id": business, "recommendations_id": run_id,
          "include_closed": all_items}
@@ -111,6 +114,8 @@ def set_status(
     business: BusinessOpt = None,
 ) -> None:
     """Mark a recommendation done or dismissed, or open it again."""
+    if not audit:
+        business = default_business(ctx, business)
     args = clean(
         {"item_key": item_key, "status": status, "audit_id": audit, "business_id": business}
     )

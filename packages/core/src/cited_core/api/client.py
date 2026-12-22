@@ -131,6 +131,24 @@ class CitedClient:
     def __exit__(self, *args: Any) -> None:
         self.close()
 
+    def _request(self, method: str, path: str, **kwargs: Any) -> httpx.Response:
+        """Send a request; no answer at all (offline, timed out) is a
+        ``CitedAPIError`` too, so callers handle one kind of failure."""
+        try:
+            return self._client.request(method, path, **kwargs)
+        except httpx.TimeoutException as e:
+            raise CitedAPIError(
+                503,
+                f"The Cited API at {self.base_url} did not answer in time.",
+                "api_unreachable",
+            ) from e
+        except httpx.HTTPError as e:
+            raise CitedAPIError(
+                503,
+                f"Could not reach the Cited API at {self.base_url}: {e}",
+                "api_unreachable",
+            ) from e
+
     def _record_notice(self, response: httpx.Response) -> None:
         notice = response.headers.get(NOTICE_HEADER)
         if notice:
@@ -173,7 +191,7 @@ class CitedClient:
         kwargs: dict[str, Any] = {"params": params}
         if timeout is not None:
             kwargs["timeout"] = timeout
-        response = self._client.get(path, **kwargs)
+        response = self._request("GET", path, **kwargs)
         return self._handle_response(response)
 
     def get_raw(
@@ -187,7 +205,7 @@ class CitedClient:
         kwargs: dict[str, Any] = {"params": params}
         if timeout is not None:
             kwargs["timeout"] = timeout
-        response = self._client.get(path, **kwargs)
+        response = self._request("GET", path, **kwargs)
         if not response.is_success:
             self._handle_response(response)
         self._record_notice(response)
@@ -207,19 +225,19 @@ class CitedClient:
             kwargs["data"] = data
         if timeout is not None:
             kwargs["timeout"] = timeout
-        response = self._client.post(path, **kwargs)
+        response = self._request("POST", path, **kwargs)
         return self._handle_response(response)
 
     def put(self, path: str, json: dict[str, Any] | None = None) -> Any:
-        response = self._client.put(path, json=json or {})
+        response = self._request("PUT", path, json=json or {})
         return self._handle_response(response)
 
     def patch(self, path: str, json: dict[str, Any] | None = None) -> Any:
-        response = self._client.patch(path, json=json or {})
+        response = self._request("PATCH", path, json=json or {})
         return self._handle_response(response)
 
     def delete(self, path: str) -> Any:
-        response = self._client.delete(path)
+        response = self._request("DELETE", path)
         return self._handle_response(response)
 
     def post_raw(

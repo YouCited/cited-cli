@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import typer
+from rich.console import Console
 
 from cited_cli.output.formatter import OutputContext, print_error
 from cited_core.api.client import CitedClient
@@ -24,6 +25,23 @@ def get_env_and_url(ctx: typer.Context) -> tuple[ConfigManager, str, str, str]:
     env = cfg.get_environment(profile, obj.get("env_override"))
     api_url = cfg.get_api_url(profile, obj.get("env_override"))
     return cfg, profile, env, api_url
+
+
+def default_business(ctx: typer.Context, business: str | None) -> str | None:
+    """The business a command is about: the one asked for, or the config
+    value ``default_business_id`` (said on stderr, since it may cost money)."""
+    if business:
+        return business
+    cfg, profile, _, _ = get_env_and_url(ctx)
+    chosen = cfg.get("default_business_id", profile)
+    if not chosen:
+        return None
+    out = get_output(ctx)
+    if not out.json_mode and not out.quiet:
+        Console(stderr=True).print(
+            f"Business: {chosen} (your default_business_id)", style="dim", markup=False
+        )
+    return str(chosen)
 
 
 def get_public_client(ctx: typer.Context) -> tuple[OutputContext, CitedClient]:

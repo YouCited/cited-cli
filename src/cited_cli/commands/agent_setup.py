@@ -16,6 +16,7 @@ import tomllib
 from datetime import datetime
 from pathlib import Path
 from typing import Annotated, Any
+from urllib.parse import urlsplit
 
 import typer
 from rich.console import Console
@@ -189,7 +190,7 @@ def merge_json_server(
         return {**result, "status": "already_configured",
                 "message": f"'{SERVER_NAME}' is already configured in {path}."}
     if existing is not None:
-        return {**result, "status": "conflict", "existing": existing,
+        return {**result, "status": "conflict", "existing": _outline(existing),
                 "message": (f"A different '{SERVER_NAME}' server already exists in {path}; "
                             "left unchanged. Remove it first if you want it replaced.")}
     if not apply:
@@ -201,6 +202,31 @@ def merge_json_server(
     if backup:
         out["backup"] = str(backup)
     return out
+
+
+def _outline(entry: Any) -> dict[str, Any]:
+    """What an existing server entry is, without the keys it may hold.
+
+    ``env``, ``headers``, ``args`` and a URL's query can all carry a secret, and
+    this output goes to terminals, logs and AI assistants (--json). Another
+    server's address is shown as its host only.
+    """
+    if not isinstance(entry, dict):
+        return {"kind": type(entry).__name__}
+    shown: dict[str, Any] = {}
+    url = entry.get("url") or entry.get("httpUrl") or entry.get("serverUrl")
+    if isinstance(url, str):
+        parts = urlsplit(url)
+        ours = f"{parts.scheme}://{parts.netloc}" in MCP_URLS.values()
+        shown["url"] = f"{parts.scheme}://{parts.netloc}{parts.path}" if ours else (
+            parts.netloc.rpartition("@")[2]
+        )
+    if isinstance(entry.get("command"), str):
+        shown["command"] = entry["command"].split(" ")[0]
+    hidden = sorted(str(k) for k in entry if k not in ("url", "command", "type"))
+    if hidden:
+        shown["not_shown"] = hidden
+    return shown
 
 
 def merge_codex_toml(path: Path, url: str, apply: bool) -> dict[str, Any]:
@@ -220,7 +246,7 @@ def merge_codex_toml(path: Path, url: str, apply: bool) -> dict[str, Any]:
             if isinstance(existing, dict) and existing.get("url") == url:
                 return {**result, "status": "already_configured",
                         "message": f"'{SERVER_NAME}' is already configured in {path}."}
-            return {**result, "status": "conflict", "existing": existing,
+            return {**result, "status": "conflict", "existing": _outline(existing),
                     "message": (f"A different [mcp_servers.{SERVER_NAME}] exists in {path}; "
                                 "left unchanged. Remove it first if you want it replaced.")}
     block = f'[mcp_servers.{SERVER_NAME}]\nurl = "{url}"\n'

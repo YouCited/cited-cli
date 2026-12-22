@@ -9,8 +9,9 @@ from rich.console import Console
 
 from cited_cli.output.formatter import print_result
 from cited_cli.output.tables import render_kv, render_table
+from cited_cli.utils.client import default_business
 from cited_cli.utils.interactive import can_prompt
-from cited_cli.utils.tools import as_commands, call, clean, run
+from cited_cli.utils.tools import as_commands, call, clean, fail, run
 
 business_app = typer.Typer(help="Add and describe your business.", no_args_is_help=True)
 
@@ -197,7 +198,7 @@ def setup(
     # (older releases), and proposes first otherwise.
     result, out = call(ctx, "setup_business", {**args, "confirm": yes})
     if result.get("confirmation_required") and not out.json_mode and can_prompt(out):
-        _proposal(result, out.console)
+        _proposal(result, out.prompt_console)
         proposal = result.get("proposal") or {}
         typer.confirm(
             "Confirm these answers?" if proposal.get("business_id") else "Add it?",
@@ -281,7 +282,28 @@ def get(
 @business_app.command("brief")
 def brief(
     ctx: typer.Context,
-    business_id: Annotated[str, typer.Argument(help="The business")],
+    business_id: Annotated[
+        str | None, typer.Argument(help="Optional with one business")
+    ] = None,
+    business: Annotated[
+        str | None, typer.Option("--business", "-b", help="The same, as an option")
+    ] = None,
 ) -> None:
     """What to focus on next: top recommendations, quick wins and recent movement."""
-    run(ctx, "get_agent_brief", {"business_id": business_id})
+    chosen = default_business(ctx, business_id or business) or _only_business(ctx)
+    run(ctx, "get_agent_brief", {"business_id": chosen})
+
+
+def _only_business(ctx: typer.Context) -> str:
+    """The account's one business; with none or several, say what to pass."""
+    listed, out = call(ctx, "get_business", {})
+    businesses = [b for b in listed.get("businesses") or [] if isinstance(b, dict)]
+    if len(businesses) == 1:
+        return str(businesses[0].get("id"))
+    if not businesses:
+        message = "No business yet. Add one with: cited business setup --website example.com"
+    else:
+        names = ", ".join(f"{b.get('name')} ({b.get('id')})" for b in businesses)
+        message = f"Which business? Pass its id: cited business brief ID. Yours: {names}"
+    fail({"error": message, "error_type": "business_required"}, 422, out)
+    raise AssertionError("unreachable")  # fail() exits

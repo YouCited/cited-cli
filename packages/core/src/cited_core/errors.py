@@ -37,6 +37,18 @@ class CitedAPIError(Exception):
         super().__init__(message)
 
 
+class UnknownEnvironmentError(ValueError):
+    """An environment name Cited doesn't have, given for this one run.
+
+    Refused rather than read as prod: a typo in ``--env`` must not spend
+    credits or change data somewhere the person didn't name.
+    """
+
+    def __init__(self, name: str, known: list[str]):
+        super().__init__(f"Unknown environment '{name}'. Use one of: {', '.join(known)}.")
+        self.name = name
+
+
 def exit_code_for_status(status_code: int) -> ExitCode:
     if status_code == 401 or status_code == 403:
         return ExitCode.AUTH_ERROR

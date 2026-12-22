@@ -29,7 +29,8 @@ from rich.console import Console
 
 from cited_cli.output.formatter import OutputContext, print_result
 from cited_cli.utils.errors import CitedAPIError, handle_api_error
-from cited_cli.utils.tools import call, fail, render, tool_client, try_call
+from cited_cli.utils.saving import saving_to
+from cited_cli.utils.tools import as_commands, call, fail, render, tool_client, try_call
 
 REPORT_TYPES = ("executive", "plan", "advanced")
 REPORT_TITLES = {
@@ -229,7 +230,8 @@ def save_pdf(
     if not data.startswith(b"%PDF"):
         fail({"error": "The API did not send a PDF.", "error_type": "server_error"}, 502, out)
     target = save or _default_name(req, ids, "pdf")
-    Path(target).write_bytes(data)
+    with saving_to(target):
+        Path(target).write_bytes(data)
     result = {**ids, "report_type": req.report, "format": "pdf", "saved": target,
               "bytes": len(data)}
 
@@ -259,12 +261,28 @@ def show_report(
     ``save``: Markdown as .md, fields as JSON. With --json the result is
     printed; with --save, without the Markdown it saved."""
     text = data.get("markdown")
+    if save and not isinstance(text, str) and not isinstance(data.get("report"), dict):
+        # The audit is still running, or it failed: what came back is its
+        # status, not a report, so nothing is written under the report's name
+        state = data.get("status") or "not finished"
+        why = data.get("message") or data.get("error") or data.get("next_step") or ""
+        fail(
+            {
+                **data,
+                "error": f"There is no {req.title} to save yet: the audit is {state}. "
+                f"{as_commands(str(why))}".strip(),
+                "error_type": "report_not_ready",
+            },
+            409,
+            out,
+        )
     if save:
         # The Markdown exactly as the report has it; fields as JSON
         body = text if isinstance(text, str) else json.dumps(
-            data.get("report") or data, indent=2, default=str
+            data["report"], indent=2, default=str
         ) + "\n"
-        Path(save).write_text(body, encoding="utf-8", newline="")
+        with saving_to(save):
+            Path(save).write_text(body, encoding="utf-8", newline="")
         if out.json_mode:
             shown = {k: v for k, v in data.items() if k != "markdown"}
             print_result({**shown, "saved": save}, out)

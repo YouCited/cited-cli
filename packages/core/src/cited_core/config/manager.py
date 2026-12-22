@@ -8,6 +8,7 @@ from typing import Any
 import tomli_w
 
 from cited_core.config.constants import CONFIG_DIR, CONFIG_FILE, DEFAULT_ENV, ENVIRONMENTS
+from cited_core.errors import UnknownEnvironmentError
 
 VALID_KEYS = {
     "environment",
@@ -62,6 +63,8 @@ class ConfigManager:
 
     def get_environment(self, profile: str = "default", override: str | None = None) -> str:
         if override:
+            if override not in ENVIRONMENTS:
+                raise UnknownEnvironmentError(override, list(ENVIRONMENTS))
             return override
         return self.get("environment", profile) or DEFAULT_ENV
 

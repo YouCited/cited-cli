@@ -4,6 +4,7 @@ import sys
 from typing import Any
 
 from rich.console import Console
+from rich.markup import escape
 
 from cited_core.errors import CitedAPIError as CitedAPIError  # noqa: F401
 from cited_core.errors import ExitCode as ExitCode  # noqa: F401
@@ -56,7 +57,7 @@ def handle_api_error(error: CitedAPIError, json_mode: bool = False) -> None:
         # Plain write, not Rich: Rich would wrap long lines and parse [markup].
         sys.stderr.write(json.dumps(payload) + "\n")
     else:
-        err_console.print(f"[red]Error[/red] ({error.status_code}): {error.message}")
+        err_console.print(f"[red]Error[/red] ({error.status_code}): {escape(error.message)}")
         if detail.get("credits_needed") is not None:
             err_console.print(
                 f"  Credits needed: {detail['credits_needed']}  "
@@ -64,8 +65,8 @@ def handle_api_error(error: CitedAPIError, json_mode: bool = False) -> None:
             )
         for key, label in (("buy_url", "Buy credits"), ("claim_url", "Take it over")):
             if detail.get(key):
-                err_console.print(f"  {label}: {detail[key]}")
+                err_console.print(f"  {label}: {detail[key]}", markup=False)
         hint = _NEXT_STEPS.get(error.error_code or "")
         if hint:
-            err_console.print(f"  {hint}")
+            err_console.print(f"  {hint}", markup=False)
     sys.exit(code)
