@@ -8,10 +8,13 @@ from typing import Annotated, Any
 import typer
 from rich.console import Console
 from rich.markdown import Markdown
+from rich.markup import escape
 
 from cited_cli.output.formatter import OutputContext, print_result, print_success
 from cited_cli.output.tables import render_table
+from cited_cli.utils.client import default_business
 from cited_cli.utils.interactive import can_prompt
+from cited_cli.utils.saving import saving_to
 from cited_cli.utils.tools import call, clean, render, run
 
 fix_app = typer.Typer(help="Fix files for recommendations, and checking them live.",
@@ -94,11 +97,11 @@ def _generate(
         # are the result
         return result, out
     if not out.json_mode:
-        _show_price(result, out.console)
+        _show_price(result, out.console if yes else out.prompt_console)
     if over:
         if out.json_mode:
             return result, out
-        out.console.print(
+        out.prompt_console.print(
             f"That is more than --max-credits {max_credits}. Nothing was started.",
             markup=False,
         )
@@ -134,6 +137,10 @@ def generate(
         ),
     ] = False,
     audit: AuditOpt = None,
+    business: Annotated[
+        str | None,
+        typer.Option("--business", "-b", help="Use this business's newest audit"),
+    ] = None,
     yes: Annotated[
         bool, typer.Option("--yes", "-y", help="Spend the quoted price without asking")
     ] = False,
@@ -150,6 +157,8 @@ def generate(
     ] = None,
 ) -> None:
     """Write the fix files and steps for recommendations. Asks before spending."""
+    if not audit:
+        business = default_business(ctx, business)
     args = clean(
         {
             "item_keys": item_keys,
@@ -157,6 +166,7 @@ def generate(
             "site_checks": site_checks,
             "regenerate": regenerate,
             "audit_id": audit,
+            "business_id": business,
         }
     )
     result, out = _generate(ctx, args, yes=yes, max_credits=max_credits, approval=approval)
@@ -213,15 +223,16 @@ def _fix(data: dict[str, Any], console: Console) -> None:
     kinds = {"page": "page draft", "site_check": "site check fix"}
     kind = kinds.get(str(data.get("kind")))
     state = f"{kind}, {data.get('state')}" if kind else data.get("state")
-    console.print(f"[bold]{data.get('item')}[/bold] ({state})")
+    console.print(f"[bold]{escape(str(data.get('item')))}[/bold] ({state})")
     steps = data.get("steps")
     if isinstance(steps, dict):
         for key in ("summary", "overview", "instructions"):
             if isinstance(steps.get(key), str):
                 console.print(Markdown(steps[key]))
     for f in data.get("files") or []:
-        target = f" -> {f['target_page']}" if f.get("target_page") else ""
-        console.print(f"\n[bold]{f.get('path') or f.get('file_name')}[/bold]{target}")
+        target = escape(f" -> {f['target_page']}") if f.get("target_page") else ""
+        name = escape(str(f.get("path") or f.get("file_name")))
+        console.print(f"\n[bold]{name}[/bold]{target}")
         if f.get("description"):
             console.print(str(f["description"]), markup=False)
     missing = [
@@ -229,7 +240,8 @@ def _fix(data: dict[str, Any], console: Console) -> None:
     ]
     if missing:
         console.print(
-            f"\n[yellow]Partial:[/yellow] no file was made for {', '.join(missing)}.",
+            f"\n[yellow]Partial:[/yellow] no file was made for "
+            f"{escape(', '.join(missing))}.",
         )
         console.print("Make only those again, free: cited fix retry FIX_ID")
     _outcome(data.get("outcome"), console)
@@ -267,15 +279,16 @@ def get(
     """A fix's files, where each goes, and the steps."""
     result, out = call(ctx, "get_fixes", {"fix_id": fix_id})
     if save is not None:
-        save.mkdir(parents=True, exist_ok=True)
         written: list[str] = []
-        for f in result.get("files") or []:
-            if f.get("content") is None or not f.get("file_name"):
-                continue
-            path = _save_path(save, f, written)
-            path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_text(str(f["content"]), encoding="utf-8")
-            written.append(str(path))
+        with saving_to(save):
+            save.mkdir(parents=True, exist_ok=True)
+            for f in result.get("files") or []:
+                if f.get("content") is None or not f.get("file_name"):
+                    continue
+                path = _save_path(save, f, written)
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text(str(f["content"]), encoding="utf-8")
+                written.append(str(path))
         result["saved"] = written
         if not out.json_mode:
             print_success(f"Saved {len(written)} files to {save}", out)

@@ -3,6 +3,7 @@ compare_audits and schedule_recheck."""
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from datetime import datetime
 from typing import Annotated, Any
 
@@ -11,6 +12,7 @@ from rich.console import Console
 
 from cited_cli.output.formatter import OutputContext, print_result
 from cited_cli.output.tables import render_kv, render_table
+from cited_cli.utils.client import default_business
 from cited_cli.utils.interactive import can_prompt
 from cited_cli.utils.reports import (
     ReportRequest,
@@ -20,6 +22,7 @@ from cited_cli.utils.reports import (
     save_pdf,
     show_report,
 )
+from cited_cli.utils.saving import check_target
 from cited_cli.utils.tools import as_commands, call, clean, fail, poll, render, run
 
 audit_app = typer.Typer(help="Free and paid AI visibility audits.", no_args_is_help=True)
@@ -176,7 +179,8 @@ def _free(data: dict[str, Any], console: Console) -> None:
         console.print(f"PDF: {data['pdf_url']}", markup=False)
     _report_hint(data, console, ("executive",))
     console.print(
-        "A paid audit adds every engine and model, recommendations and fixes: cited status",
+        "A paid audit asks more engines and models, and adds recommendations and fixes: "
+        "cited status",
         markup=False,
     )
 
@@ -220,14 +224,28 @@ def free(
 # ---------------------------------------------------------------------------
 
 
-def _questions(data: dict[str, Any], console: Console) -> None:
-    if data.get("status") == "drafting":
+def _drafting(business: str | None, add: bool) -> Callable[[dict[str, Any], Console], None]:
+    """``_questions``, with the options that finish the draft the way it was
+    started: without --add the drafted questions replace the saved ones."""
+
+    def _human(data: dict[str, Any], console: Console) -> None:
+        if data.get("status") != "drafting":
+            _questions(data, console)
+            return
+        finish = f"cited audit questions --job {data.get('job_id')}"
+        if add:
+            finish += " --add"
+        if business:
+            finish += f" --business {business}"
         console.print(
-            f"Drafting questions (job {data.get('job_id')}). Finish with: "
-            f"cited audit questions --job {data.get('job_id')}",
+            f"Drafting questions (job {data.get('job_id')}). Finish with: {finish}",
             markup=False,
         )
-        return
+
+    return _human
+
+
+def _questions(data: dict[str, Any], console: Console) -> None:
     questions = (data.get("question_set") or {}).get("questions") or []
     console.print(f"[bold]{len(questions)} questions[/bold]")
     for i, q in enumerate(questions, 1):
@@ -252,6 +270,8 @@ def questions(
     wait: Annotated[bool, typer.Option("--wait/--no-wait", help="Wait for drafting")] = True,
 ) -> None:
     """Show, draft or replace the buyer questions the audit asks AI."""
+    business = default_business(ctx, business)
+    human = _drafting(business, add)
     args = clean(
         {
             "business_id": business,
@@ -264,7 +284,7 @@ def questions(
         }
     )
     if not wait:
-        run(ctx, "draft_questions", args, _questions)
+        run(ctx, "draft_questions", args, human)
         return
     result, out = poll(
         ctx,
@@ -277,7 +297,7 @@ def questions(
         ),
         interval=10.0,
     )
-    print_result(result, out, human_formatter=_questions)
+    print_result(result, out, human_formatter=human)
 
 
 # ---------------------------------------------------------------------------
@@ -304,6 +324,7 @@ def quote(
     model: Annotated[list[str] | None, typer.Option("--model", "-m", help="Repeat")] = None,
 ) -> None:
     """What an audit of the question set costs, and the models it can use."""
+    business = default_business(ctx, business)
     run(ctx, "quote_audit", clean({"business_id": business, "models": model}), _quote)
 
 
@@ -330,7 +351,7 @@ def _confirm_and_rerun(
     if out.json_mode or not can_prompt(out):
         # Leave the decision to the caller: the price is the result.
         return result, out
-    out.console.print(as_commands(str(result.get("message") or "")), markup=False)
+    out.prompt_console.print(as_commands(str(result.get("message") or "")), markup=False)
     typer.confirm("Go ahead?", abort=True)
     confirmed = {**args, "confirm": True}
     shown = result.get("credits")
@@ -455,6 +476,7 @@ def _report(
     command: str,
 ) -> None:
     """Read one report type and print or save it."""
+    check_target(save)
     if req.fmt == "pdf":
         save_pdf(ctx, ids, req, save)
         return
@@ -532,6 +554,7 @@ def run_audit(
         formatter = render if result.get("confirmation_required") else _voucher
         print_result(result, out, human_formatter=formatter)
         return
+    business = default_business(ctx, business)
     args = clean(
         {
             "business_id": business,
@@ -666,6 +689,7 @@ def check(
 
 def _newest_finished(ctx: typer.Context, business: str | None) -> str:
     """The newest finished audit (of --business), for --report with no id."""
+    business = default_business(ctx, business)
     listed, out = call(ctx, "get_audit", clean({"business_id": business}))
     for audit in listed.get("audits") or []:
         if isinstance(audit, dict) and audit.get("status") == "completed":
@@ -765,7 +789,12 @@ def schedule(
         str | None, typer.Option("--webhook", help="Alert webhook URL ('' clears it)")
     ] = None,
 ) -> None:
-    """Re-run the audit on a schedule (charged per run) and set alerts."""
+    """Re-run the audit on a schedule (charged per run) and set alerts.
+
+    --email, --no-email and --webhook alone change the alerts and leave the
+    schedule as it is.
+    """
+    business = default_business(ctx, business)
     args = clean({"business_id": business, "every_days": every, "off": off})
     if email is not None:
         args["email_alerts"] = email

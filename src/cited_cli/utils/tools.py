@@ -14,6 +14,7 @@ from typing import Any
 
 import typer
 from rich.console import Console
+from rich.markup import escape
 
 from cited_cli.output.formatter import OutputContext, print_result
 from cited_cli.utils.client import get_env_and_url, get_output
@@ -24,6 +25,12 @@ from cited_core.auth.store import TokenStore
 from cited_core.tools import run_tool
 
 Formatter = Callable[[dict[str, Any], Console], None]
+
+# While waiting for something that runs on its own: the answers that mean "ask
+# again", and how many of them in a row to sit through (about a minute).
+_TRY_AGAIN = frozenset({429, 500, 502, 503, 504})
+POLL_MISSES = 5
+POLL_RETRY_S = 4.0
 
 
 # Tools that work the same without a login. They never read the keychain, so
@@ -105,15 +112,28 @@ def poll(
     interval: float = 15.0,
     timeout: float = 600.0,
 ) -> tuple[dict[str, Any], OutputContext]:
-    """Call a tool until ``done(result)``, for the ``--wait`` options."""
+    """Call a tool until ``done(result)``, for the ``--wait`` options.
+
+    The first call may start something, so its error is final. The later ones
+    only look, so a moment when the API can't answer is waited out: the audit
+    keeps running, and giving up on one 503 lost a 10-minute wait.
+    """
     deadline = time.monotonic() + timeout
     result, out = call(ctx, name, args)
     status = Console(stderr=True)
+    missed = 0
     while not done(result) and time.monotonic() < deadline:
         if not out.json_mode and not out.quiet:
-            status.print(f"[dim]{result.get('status') or 'waiting'}...[/dim]")
-        time.sleep(interval)
-        result, out = call(ctx, name, next_args(result))
+            says = "no answer, trying again" if missed else result.get("status") or "waiting"
+            status.print(f"{says}...", style="dim", markup=False)
+        time.sleep(interval if not missed else max(interval, POLL_RETRY_S * missed))
+        latest, code, out = try_call(ctx, name, next_args(result))
+        if code in _TRY_AGAIN and missed < POLL_MISSES:
+            missed += 1
+            continue
+        if code >= 400:
+            fail(latest, code, out)
+        result, missed = latest, 0
     return result, out
 
 
@@ -200,9 +220,9 @@ def render(data: dict[str, Any], console: Console) -> None:
         elif isinstance(value, list) and value and all(isinstance(v, dict) for v in value):
             _table(key.replace("_", " ").title(), value, console)
         elif isinstance(value, list) and value:
-            console.print(f"[bold]{key.replace('_', ' ').title()}[/bold]")
+            console.print(f"[bold]{escape(key.replace('_', ' ').title())}[/bold]")
             for item in value:
-                console.print(f"  • {item}")
+                console.print(f"  • {item}", markup=False)
     if data.get("notice"):
         console.print(f"→ {data['notice']}", style="yellow", markup=False)
     steps = data.get("next_steps")

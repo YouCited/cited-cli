@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import json
 import os
+import sys
 import webbrowser
 from dataclasses import dataclass, field
 from typing import Any
@@ -33,7 +34,7 @@ from cited_core.auth.credentials import resolve_agent_api_key
 from cited_core.auth.oauth_server import OAuthCallbackServer
 from cited_core.auth.store import TokenStore
 from cited_core.config.manager import ConfigManager
-from cited_core.errors import CitedAPIError
+from cited_core.errors import CitedAPIError, UnknownEnvironmentError
 from cited_core.tools import fetch_manifest, run_tool
 
 LOCAL_TOOLS: list[dict[str, Any]] = [
@@ -319,7 +320,10 @@ async def _serve(session: CitedSession) -> None:
 
 def run_server() -> None:
     """Start the MCP server on stdio."""
-    session = build_session()
+    try:
+        session = build_session()
+    except UnknownEnvironmentError as e:
+        sys.exit(f"cited-mcp: {e} Check CITED_ENV.")
     try:
         anyio.run(_serve, session)
     finally:

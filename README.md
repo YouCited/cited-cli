@@ -264,7 +264,7 @@ It chains the tools: `setup_business` → `draft_questions` → `quote_audit`, t
 
 ### Pricing: pay-as-you-go credits
 
-No plans or tiers: every command and tool works on every account, and work is paid with credits (1 credit = $1). `cited audit quote` shows what an audit costs, and `cited status` shows the balance and prices. `cited credits buy PACK_ID` charges the card saved on the account after you confirm (`--yes` skips the question, `--link` asks for a link instead); with no saved card it prints a checkout link for a person to open, and nothing is bought until the balance changes. `cited audit run` and `cited fix generate` show the price and ask before spending (`--yes` skips the question). An audit never costs more than the price you said yes to: if the price changed in between, nothing is charged and the new price comes back. With `--yes` no price is shown first, so add `--max-credits N` to set the limit yourself. `cited fix generate` lists each fix with its price, and a yes covers exactly those fixes at that price: the quote's price and approval code go with the confirming call, so a list that changed in between is shown again instead of charged. `--yes` accepts the quote as it stands (`--max-credits N` caps it). In `--json` mode the quote is the result; confirm that same quote with `--max-credits N --approval CODE`.
+No plans or tiers: every command and tool works on every account, and work is paid with credits (1 credit = $1). `cited audit quote` shows what an audit costs, and `cited status` shows the balance and prices. `cited credits buy PACK_ID` charges the card saved on the account after you confirm (`--yes` skips the question, `--link` asks for a link instead); with no saved card it prints a checkout link for a person to open, and nothing is bought until the balance changes. The same pack twice within 10 minutes is charged once; add `--another` when you do want one more. `cited audit run` and `cited fix generate` show the price and ask before spending (`--yes` skips the question). An audit never costs more than the price you said yes to: if the price changed in between, nothing is charged and the new price comes back. With `--yes` no price is shown first, so add `--max-credits N` to set the limit yourself. `cited fix generate` lists each fix with its price, and a yes covers exactly those fixes at that price: the quote's price and approval code go with the confirming call, so a list that changed in between is shown again instead of charged. `--yes` accepts the quote as it stands (`--max-credits N` caps it). In `--json` mode the quote is the result; confirm that same quote with `--max-credits N --approval CODE`.
 
 ---
 
@@ -276,17 +276,17 @@ These flags apply to every command and must be placed immediately after `cited`:
 |------|-------|-------------|
 | `--json` | `-j` | Machine-readable JSON output (great for scripting) |
 | `--text` | `-t` | Human-readable text output (overrides `output` config) |
-| `--env` | `-e` | Environment: `prod` (default) or `local` (a backend on localhost:8000). `dev` is still accepted but its servers were shut down. |
+| `--env` | `-e` | Environment: `prod` (default) or `local` (a backend on localhost:8000). Any other name is refused, so a typo never runs against prod. |
 | `--profile` | `-p` | Config profile to use |
 | `--verbose` | `-v` | Debug logging |
-| `--quiet` | `-q` | Minimal output |
+| `--quiet` | `-q` | Minimal output (a price is still shown before you are asked to pay it) |
 | `--no-color` | | Disable colors (auto-applied when stdout is not a TTY) |
 
 ---
 
 ## Workflow
 
-Commands that need a business take `--business/-b`, which is optional when you have one business (or set `cited config set default_business_id <id>`). Audit commands default to the newest audit.
+Commands that need a business take `--business/-b`, which is optional when you have one business. With several, `cited config set default_business_id <id>` picks the one to use when you don't say; the command names it before it runs. Commands about an audit default to that business's newest one.
 
 ```bash
 # 1. A free first look (no account)
@@ -363,11 +363,11 @@ cited config set|get|show|environments
 cited agent setup [--client ...] [--dry-run] [--yes] [--try]  ← Connect AI clients to Cited
 cited agent signup [--name] [--email] [--free-audit] ← Account + API key for an agent (no login)
 
-cited credits buy [PACK_ID] [--one-audit] [--voucher CODE] [--no-save-card] [--link] [--yes]
+cited credits buy [PACK_ID] [--one-audit] [--voucher CODE] [--no-save-card] [--link] [--another] [--yes]
 
 cited business setup [--website URL | --id ID] [--name ...] [--persona "Name: desc"] [--yes] ...
 cited business get [BUSINESS_ID]
-cited business brief [-b ID]
+cited business brief [BUSINESS_ID]
 
 cited audit free URL [--focus TEXT] [--token TOKEN] [--wait/--no-wait]
 cited audit questions [-q ...] [--regenerate] [--add] [--count N] [--focus TEXT] [--job ID]
@@ -380,12 +380,12 @@ cited audit get [AUDIT_ID] --report advanced --part N [--revision REV]   # one p
 cited audit check TOKEN [--voucher CODE] [--wait]   # a voucher or free audit, no login
 cited audit check TOKEN --report executive [--format markdown|fields|pdf] [--save FILE]   # plan and advanced: a voucher's audit
 cited audit compare AUDIT_ID [--baseline ID]
-cited audit schedule [--every DAYS | --off] [--email/--no-email] [--webhook URL]
+cited audit schedule [--every DAYS | --off] [--email/--no-email] [--webhook URL]   # alerts alone leave the schedule as it is
 
 cited recommend list [--audit ID] [--run ID] [--all]
 cited recommend set ITEM_KEY open|done|dismissed
 
-cited fix generate [ITEM_KEY ...] [--all] [--site-checks] [--regenerate] [--yes] [--max-credits N] [--approval CODE]
+cited fix generate [ITEM_KEY ...] [--all] [--site-checks] [--regenerate] [-b ID] [--yes] [--max-credits N] [--approval CODE]
 cited fix list [--state STATE]
 cited fix get FIX_ID [--save DIR]
 cited fix done|undo|verify|retry FIX_ID

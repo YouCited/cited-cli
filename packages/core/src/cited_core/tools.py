@@ -102,6 +102,54 @@ def call_tool(
     return (data if isinstance(data, dict) else {"result": data}), response.status_code
 
 
+# Tools that need no account. A saved login or key that no longer works is
+# refused with a 401 even here, so these are asked again without it.
+NO_ACCOUNT_TOOLS = frozenset({"free_audit", "check_audit", "search_docs", "agent_signup"})
+
+
+def _without_dead_credentials(
+    client: CitedClient,
+    env: str,
+    name: str,
+    arguments: dict[str, Any] | None,
+    store: TokenStore | None,
+) -> tuple[dict[str, Any], int]:
+    """Run a no-account tool again after the API refused the saved sign-in.
+
+    ``agent_signup`` makes the account that replaces the refused one, so a
+    refused session is forgotten then: it would win over the new key.
+    """
+    with CitedClient(base_url=client.base_url) as anonymous:
+        result, status = call_tool(anonymous, name, arguments)
+        client.last_notice = anonymous.last_notice
+    if status >= 400:
+        return result, status
+    if name != "agent_signup":
+        result.setdefault(
+            "notice",
+            "The sign-in saved on this machine no longer works, so this ran without it. "
+            "Log in again, or log out to forget it.",
+        )
+        return result, status
+    store = store or TokenStore()
+    elsewhere: list[str] = []
+    if client.token:
+        if store.get_token(env) == client.token:
+            store.delete_token(env)
+        else:
+            elsewhere.append("CITED_TOKEN")
+        client.set_token(None)
+    if client.agent_api_key and client.agent_api_key != store.get_agent_key(env):
+        elsewhere.append("CITED_AGENT_API_KEY or the config value agent_api_key")
+    if elsewhere:
+        # Read before the key this signup saves
+        result["notice"] = (
+            f"The sign-in that no longer works is set in {' and '.join(elsewhere)}, which "
+            "is used before the new key: remove it there."
+        )
+    return result, status
+
+
 def keep_agent_key(
     client: CitedClient, env: str, result: dict[str, Any], store: TokenStore | None = None
 ) -> dict[str, Any]:
@@ -135,6 +183,8 @@ def run_tool(
 ) -> tuple[dict[str, Any], int]:
     """``call_tool`` plus what a local client does with the result."""
     result, status = call_tool(client, name, arguments)
+    if status == 401 and name in NO_ACCOUNT_TOOLS and client.auth_method:
+        result, status = _without_dead_credentials(client, env, name, arguments, store)
     if name == "agent_signup" and status < 400:
         result = keep_agent_key(client, env, result, store)
     return result, status
