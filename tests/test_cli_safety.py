@@ -4,6 +4,7 @@ hide a price, print a key, save a file that isn't the report."""
 from __future__ import annotations
 
 import json
+import re
 
 import httpx
 import pytest
@@ -16,6 +17,12 @@ from cited_core.tools import run_tool
 
 API = "http://localhost:8000"
 TRICKY = "Acme [/b] [red] :smile: [link=https://x.example]"
+
+
+def _said(result) -> str:
+    """The output as plain words: no color codes, no box, no line breaks."""
+    plain = re.sub(r"\x1b\[[0-9;]*m", "", result.output)
+    return " ".join(plain.replace("│", " ").split())
 
 
 @pytest.fixture
@@ -59,8 +66,7 @@ def test_an_unknown_environment_calls_nothing(runner, cli_app, creds):
     route = respx.route().mock(return_value=httpx.Response(200, json={}))
     result = runner.invoke(cli_app, ["--env", "staging", "audit", "run", "--yes"])
     assert result.exit_code == 2
-    said = " ".join(result.output.replace("│", " ").split())
-    assert "Unknown environment 'staging'. Use one of: prod, local." in said
+    assert "Unknown environment 'staging'. Use one of: prod, local." in _said(result)
     assert not route.called
 
 
@@ -279,7 +285,7 @@ def test_a_save_path_that_cannot_work_is_refused_first(
         "--save", str(tmp_path / where),
     )
     assert result.exit_code == 2
-    assert "--save" in result.output
+    assert "--save" in _said(result)
     assert calls == []
 
 
@@ -290,7 +296,7 @@ def test_fix_files_to_a_path_that_is_a_file(runner, cli_app, api, tmp_path):
     taken.write_text("mine")
     result = _text(runner, cli_app, "fix", "get", "f1", "--save", str(taken))
     assert result.exit_code == 2
-    assert "Can't write" in result.output
+    assert "Can't write" in _said(result)
     assert taken.read_text() == "mine"
 
 
@@ -312,7 +318,7 @@ def test_no_answer_is_an_error_not_a_crash(runner, cli_app, creds, error, says):
     ):
         result = _text(runner, cli_app, *argv)
         assert result.exit_code == 1
-        assert says in " ".join(result.output.split())
+        assert says in _said(result)
         assert not isinstance(result.exception, httpx.HTTPError)
 
 
@@ -374,7 +380,7 @@ def test_finishing_added_questions_keeps_the_add(runner, cli_app, api):
     _, replies = api
     replies["draft_questions"] = (200, {"status": "drafting", "job_id": "j1"})
     result = _text(runner, cli_app, "audit", "questions", "--add", "--no-wait", "-b", "b1")
-    said = " ".join(result.output.split())
+    said = _said(result)
     assert "cited audit questions --job j1 --add --business b1" in said
     result = _text(runner, cli_app, "audit", "questions", "--regenerate", "--no-wait")
     assert "--add" not in result.output
