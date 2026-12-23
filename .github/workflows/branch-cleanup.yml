@@ -1,0 +1,179 @@
+name: Branch cleanup
+
+# Deletes old branches, keeping a tag for any branch whose work never merged.
+#
+#   check  (default) lists every branch and what apply would do. Changes nothing.
+#   apply  first makes the restore tag (when tag_name and tag_sha are given),
+#          then for each old branch: if its pull request merged, deletes it;
+#          otherwise tags its head as archive/<branch> and deletes it only
+#          once the tag exists.
+#
+# Never touched: the default branch, protected branches, branches with an open
+# pull request, and branches changed in the last keep_days days (a thread may
+# still be using them). A deleted branch comes back with
+#   git push origin refs/tags/archive/<branch>:refs/heads/<branch>
+# or, for a merged one, from its pull request's "Restore branch" button.
+#
+# The same file runs in YouCited/cited and YouCited/cited-cli; it needs only
+# this repository's GITHUB_TOKEN. Run check first and read the summary.
+
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: "check lists, apply tags and deletes"
+        type: choice
+        options: [check, apply]
+        default: check
+      keep_days:
+        description: "Leave branches changed in the last N days"
+        type: string
+        default: "3"
+      tag_name:
+        description: "Optional restore tag to make first, e.g. pre-cleanup-2026-12-23"
+        type: string
+        default: ""
+      tag_sha:
+        description: "The commit the restore tag points at"
+        type: string
+        default: ""
+
+permissions:
+  contents: write       # make tags, delete branches
+  pull-requests: read
+
+concurrency:
+  group: branch-cleanup
+  cancel-in-progress: false
+
+jobs:
+  branches:
+    name: ${{ inputs.action }}
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check the inputs
+        env:
+          KEEP_DAYS: ${{ inputs.keep_days }}
+          TAG_NAME: ${{ inputs.tag_name }}
+          TAG_SHA: ${{ inputs.tag_sha }}
+        run: |
+          set -euo pipefail
+          [[ "$KEEP_DAYS" =~ ^[0-9]+$ ]] || { echo "keep_days must be a whole number"; exit 1; }
+          if [[ -n "$TAG_NAME$TAG_SHA" ]]; then
+            [[ "$TAG_NAME" =~ ^[A-Za-z0-9._/-]+$ ]] || { echo "tag_name has odd characters"; exit 1; }
+            [[ "$TAG_SHA" =~ ^[0-9a-f]{40}$ ]] || { echo "tag_sha must be a full 40-character commit id"; exit 1; }
+          fi
+
+      - name: Branches
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          ACTION: ${{ inputs.action }}
+          KEEP_DAYS: ${{ inputs.keep_days }}
+          TAG_NAME: ${{ inputs.tag_name }}
+          TAG_SHA: ${{ inputs.tag_sha }}
+        run: |
+          python3 - <<'PY'
+          """Delete old branches; keep a tag for any branch whose work never merged.
+
+          check (default) only reports. apply tags and deletes. Never touches the
+          default branch, a protected branch, a branch with an open pull request, or a
+          branch whose last commit is newer than KEEP_DAYS.
+          """
+          import json, os, subprocess, sys
+          from datetime import datetime, timedelta, timezone
+
+          REPO = os.environ["REPO"]
+          APPLY = os.environ.get("ACTION") == "apply"
+          KEEP_DAYS = int(os.environ.get("KEEP_DAYS") or "3")
+          SUMMARY = os.environ.get("GITHUB_STEP_SUMMARY") or "/dev/stdout"
+
+
+          def gh(*args, method="GET", fields=()):
+              cmd = ["gh", "api", "-X", method, *args]
+              for k, v in fields:
+                  cmd += ["-f", f"{k}={v}"]
+              out = subprocess.run(cmd, capture_output=True, text=True)
+              if out.returncode:
+                  raise RuntimeError(out.stderr.strip() or out.stdout.strip())
+              return json.loads(out.stdout) if out.stdout.strip() else None
+
+
+          def pages(path):
+              page, items = 1, []
+              while True:
+                  sep = "&" if "?" in path else "?"
+                  got = gh(f"{path}{sep}per_page=100&page={page}")
+                  items += got
+                  if len(got) < 100:
+                      return items
+                  page += 1
+
+
+          def main():
+              default = gh(f"repos/{REPO}")["default_branch"]
+              branches = pages(f"repos/{REPO}/branches")
+              prs = {}
+              for pr in pages(f"repos/{REPO}/pulls?state=all"):
+                  if pr["head"]["repo"] and pr["head"]["repo"]["full_name"] == REPO:
+                      prs.setdefault(pr["head"]["ref"], []).append(pr)
+              tags = {t["name"] for t in pages(f"repos/{REPO}/tags")}
+              cutoff = datetime.now(timezone.utc) - timedelta(days=KEEP_DAYS)
+
+              tag_name, tag_sha = os.environ.get("TAG_NAME", ""), os.environ.get("TAG_SHA", "")
+              if tag_name and tag_sha:
+                  note = "exists" if tag_name in tags else "would be made"
+                  if APPLY and tag_name not in tags:
+                      gh(f"repos/{REPO}/git/refs", method="POST",
+                         fields=[("ref", f"refs/tags/{tag_name}"), ("sha", tag_sha)])
+                      tags.add(tag_name)
+                      note = "made"
+                  with open(SUMMARY, "a") as f:
+                      f.write(f"Restore tag `{tag_name}` at `{tag_sha[:8]}`: {note}\n\n")
+
+              rows, counts = [], {}
+              for b in branches:
+                  name, sha = b["name"], b["commit"]["sha"]
+                  mine = prs.get(name, [])
+                  if name == default or b.get("protected"):
+                      verdict = "keep: default or protected"
+                  elif any(p["state"] == "open" for p in mine):
+                      verdict = "keep: open pull request"
+                  else:
+                      when = gh(f"repos/{REPO}/commits/{sha}")["commit"]["committer"]["date"]
+                      if datetime.fromisoformat(when.replace("Z", "+00:00")) > cutoff:
+                          verdict = f"keep: changed in the last {KEEP_DAYS} days"
+                      elif any(p["merged_at"] for p in mine):
+                          verdict = "delete: pull request merged"
+                      else:
+                          verdict = "tag archive/" + name + ", then delete"
+                  kind = verdict.split(":")[0].split(" ")[0]
+                  counts[kind] = counts.get(kind, 0) + 1
+                  done = ""
+                  if APPLY and not verdict.startswith("keep"):
+                      try:
+                          if verdict.startswith("tag"):
+                              tag = "archive/" + name
+                              if tag not in tags:
+                                  gh(f"repos/{REPO}/git/refs", method="POST",
+                                     fields=[("ref", f"refs/tags/{tag}"), ("sha", sha)])
+                          gh(f"repos/{REPO}/git/refs/heads/{name}", method="DELETE")
+                          done = "done"
+                      except RuntimeError as err:
+                          done = f"failed: {err}"[:120]
+                  rows.append((name, sha[:8], verdict, done))
+
+              with open(SUMMARY, "a") as f:
+                  f.write(f"### Branch cleanup ({'apply' if APPLY else 'check'}) for {REPO}\n\n")
+                  f.write(", ".join(f"{k}: {v}" for k, v in sorted(counts.items())) + "\n\n")
+                  f.write("| Branch | Head | What | Result |\n|---|---|---|---|\n")
+                  for r in sorted(rows, key=lambda r: (r[2], r[0])):
+                      f.write("| `%s` | `%s` | %s | %s |\n" % r)
+              if any(r[3].startswith("failed") for r in rows):
+                  sys.exit(1)
+
+
+          main()
+          PY
