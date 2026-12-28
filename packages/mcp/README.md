@@ -144,14 +144,14 @@ Start with `account_status`: it says who is signed in, the credit balance, the b
 | `agent_signup` | Create an account for your human without a login; the key is saved locally, the take-over link and code are returned | no |
 | `account_status` | Who is signed in, balance, businesses, prices, next step | no |
 | `search_docs` | Search the Cited docs, or read one with `path` | no |
-| `buy_credits` | Buy a credit pack (charges a saved card after the user confirms, else a checkout link), a link for one audit, or redeem a voucher | yes |
-| `setup_business` | Add a business from its website, or update it, its buyer personas and offerings | yes |
+| `buy_credits` | Buy a credit pack (charges a saved card after the user confirms, else a checkout link; the same pack twice within 10 minutes is charged once unless `buy_another=true`), a link for one audit, or redeem a voucher | yes |
+| `setup_business` | Add a business from its website (proposes the answers first, adds with `confirm=true`), or update it, its buyer personas and offerings | yes |
 | `get_business` | List businesses, or one business's profile, questions, schedule and recent audits | yes |
 | `get_agent_brief` | What to focus on next for a business | yes |
 | `draft_questions` | Draft, extend or replace the buyer questions the audit asks | yes |
 | `quote_audit` | What an audit costs, the balance and the models | yes |
 | `run_audit` | Run a paid audit; returns the price first, spends only with `confirm=true`. With `url` and `voucher`, the voucher pays for a full audit of that site in one call | yes (no with a voucher) |
-| `get_audit` | List audits, or one audit's status and report | yes |
+| `get_audit` | List audits, or one audit's status and report; `report` (`executive`, `plan` or `advanced`) gives one of the three report types | yes |
 | `check_audit` | Follow an audit that has no account (a voucher's or a free one) by its `report_token`; read-only | no |
 | `compare_audits` | Citations won and lost against an earlier audit | yes |
 | `schedule_recheck` | Re-run the audit every N days, email and webhook alerts | yes |
@@ -166,7 +166,7 @@ Start with `account_status`: it says who is signed in, the credit balance, the b
 ## Example Workflow
 
 1. `account_status`, then `free_audit` with the website for a free first look.
-2. `agent_signup` (or `login`), then `setup_business` with the website.
+2. `agent_signup` (or `login`), then `setup_business` with the website; show the user the proposed answers, then call it again with their corrections and `confirm=true`.
 3. `draft_questions`, review them with the user, then `quote_audit`.
 4. `run_audit` (the user approves the price), then `get_audit` until it finishes.
 5. `get_recommendations`, `generate_fixes`, `get_fixes` for the files, then `update_fix` with `done` and `verify`.
