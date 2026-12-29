@@ -17,12 +17,12 @@ _DETAIL_FIELDS = ("credits_needed", "balance", "buy_url", "claim_url")
 
 _NEXT_STEPS: dict[str, str] = {
     "insufficient_credits": (
-        "Buy credits with: cited credits buy pack_20 (or pay for one audit: "
-        "cited credits buy-audit)"
+        "Buy credits with: cited credits buy pack_10 for one audit, or pack_20 for an "
+        "audit plus a re-check (all packs: cited credits buy)"
     ),
     "purchase_required": (
         "This needs an account that has bought credits at least once. "
-        "Buy with: cited credits buy pack_20 (or: cited credits buy-audit)"
+        "Buy with: cited credits buy pack_10 (all packs: cited credits buy)"
     ),
     "login_required": (
         "Your saved login is missing or has expired. Sign in again with: cited login "

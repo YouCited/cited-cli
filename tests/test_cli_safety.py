@@ -423,3 +423,13 @@ def test_setup_never_prints_what_an_existing_entry_holds(
             "url": "mcp.example.com", "command": "npx", "not_shown": ["args", "env"]
         }
         assert entries["codex"]["existing"] == {"command": "cited-mcp", "not_shown": ["env"]}
+
+
+def test_the_buy_hints_name_commands_that_exist():
+    """They sent people to `cited credits buy-audit`, which was never a command."""
+    from cited_cli.commands.account import credits_app
+    from cited_cli.utils.errors import _NEXT_STEPS
+
+    commands = {command.name for command in credits_app.registered_commands}
+    named = re.findall(r"cited credits ([a-z-]+)", " ".join(_NEXT_STEPS.values()))
+    assert named and set(named) <= commands
