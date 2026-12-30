@@ -5,7 +5,8 @@ credits, wait for the report, then for its recommendations.
 
 Only the weekly Paid audit check workflow runs it (about $10 of the test
 account's credits and $5 of AI a run). It fails when an audit fails, when no
-engine answered, or when no recommendations arrive.
+engine answered, when the site check has no "Details only you can give" row,
+or when no recommendations arrive.
 """
 
 from __future__ import annotations
@@ -40,7 +41,9 @@ def wait_for(check, timeout_s: float, interval_s: float = 30.0):
         time.sleep(interval_s)
 
 
-def test_paid_audit_reports_real_answers_and_recommendations(runner, cli_app, smoke_business):
+def test_paid_audit_reports_real_answers_and_recommendations(
+    runner, cli_app, smoke_business, capsys
+):
     started = cited(runner, cli_app, "audit", "run", "--business", smoke_business, "--yes")
     audit_id = started.get("audit_id")
     assert audit_id, started
@@ -68,6 +71,18 @@ def test_paid_audit_reports_real_answers_and_recommendations(runner, cli_app, sm
     detail = cited(runner, cli_app, "audit", "get", audit_id, "--question", "1")
     texts = [model.get("answer") for model in (detail.get("question") or {}).get("models") or []]
     assert any(isinstance(text, str) and text.strip() for text in texts), detail
+
+    # The site check read what the pages say. It leaves its row out when that
+    # part fails, so nothing else would show that it stopped working.
+    saved = cited(
+        runner, cli_app, "audit", "get", audit_id, "--report", "advanced", "--format", "fields"
+    )
+    checks = ((saved.get("report") or {}).get("site_check") or {}).get("checks") or []
+    details = next((c for c in checks if c.get("id") == "own_details"), None)
+    with capsys.disabled():
+        print("\nown_details row: " + json.dumps(details, indent=1))
+    assert details, [c.get("id") for c in checks]
+    assert details.get("weight") == 0, details
 
     def recommendations() -> dict | None:
         # Not found until the audit's follow-up queues them
