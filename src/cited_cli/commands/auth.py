@@ -7,12 +7,10 @@ import typer
 
 from cited_cli.commands.account import status as account_status
 from cited_cli.output.formatter import OutputContext, print_error, print_success
-from cited_cli.utils.errors import CitedAPIError, ExitCode, handle_api_error
+from cited_cli.utils.errors import ExitCode
 from cited_cli.utils.interactive import is_interactive
 from cited_core.api import endpoints
-from cited_core.api.client import CitedClient
 from cited_core.auth.store import TokenStore
-from cited_core.config.constants import DEFAULT_ENV, FRONTEND_URLS
 from cited_core.config.manager import ConfigManager
 
 auth_app = typer.Typer(name="auth", help="Authentication commands.")
@@ -39,19 +37,17 @@ def _get_api_url(ctx: typer.Context, cfg: ConfigManager) -> str:
     )
 
 
-def _password_login(out: OutputContext, api_url: str, env: str, email: str, password: str) -> None:
-    client = CitedClient(base_url=api_url)
-    try:
-        response = client.post(endpoints.CLI_LOGIN, json={"email": email, "password": password})
-        token = response["token"]
-
-        store = TokenStore()
-        store.save_token(env, token)
-        print_success(f"Logged in to {env} as {email}", out)
-    except CitedAPIError as e:
-        handle_api_error(e, out.json_mode)
-    finally:
-        client.close()
+def _refuse_password(ctx: typer.Context, command: str) -> None:
+    """--email, --name and --password still parse, so an old script gets told."""
+    out, _, _ = _get_ctx(ctx)
+    print_error(
+        "Cited no longer takes a password in the terminal. "
+        f"Run `cited {command}` with no options to use your browser. "
+        "A script or an agent can use an agent key: `cited agent signup`, "
+        "or CITED_AGENT_API_KEY.",
+        out,
+    )
+    raise typer.Exit(ExitCode.VALIDATION_ERROR)
 
 
 def _browser_auth(
@@ -116,61 +112,6 @@ def _browser_auth(
         callback_server.shutdown()
 
 
-def _password_register(
-    out: OutputContext, api_url: str, env: str, name: str, email: str, password: str,
-) -> None:
-    from urllib.parse import parse_qs, urlparse
-
-    client = CitedClient(base_url=api_url)
-    try:
-        response = client.post(
-            endpoints.CLI_REGISTER,
-            json={"name": name, "email": email, "password": password},
-        )
-        msg = response["message"]
-    except CitedAPIError as e:
-        handle_api_error(e, out.json_mode)
-        return
-    finally:
-        client.close()
-
-    print_success(f"Account created for {email} on {env}", out)
-    out.console.print(f"[dim]{msg}[/dim]")
-
-    out.console.print("\n[bold]Paste your verification link from the email:[/bold]")
-    verify_url = typer.prompt("Verification URL").strip()
-
-    parsed = urlparse(verify_url)
-    params = parse_qs(parsed.query)
-    token = params.get("token", [None])[0]
-    if not token:
-        print_error(
-            "Could not find token in URL. Run `cited login` after verifying in browser.",
-            out,
-        )
-        raise typer.Exit(1)
-
-    client = CitedClient(base_url=api_url)
-    try:
-        verify_response = client.post(
-            endpoints.CLI_VERIFY_EMAIL,
-            json={"token": token},
-        )
-        jwt = verify_response["token"]
-    except CitedAPIError as e:
-        handle_api_error(e, out.json_mode)
-        return
-    finally:
-        client.close()
-
-    store = TokenStore()
-    store.save_token(env, jwt)
-    print_success(f"Email verified! Logged in as {email}", out)
-
-    frontend_url = FRONTEND_URLS.get(env, FRONTEND_URLS[DEFAULT_ENV])
-    out.console.print(f"[dim]→ Complete your account setup at {frontend_url}/onboarding[/dim]")
-
-
 def do_login(
     ctx: typer.Context,
     email: str | None = None,
@@ -178,6 +119,8 @@ def do_login(
     provider: str | None = None,
 ) -> None:
     """Shared login logic for both `cited login` and `cited auth login`."""
+    if email or password:
+        _refuse_password(ctx, "login")
     out, cfg, env = _get_ctx(ctx)
     api_url = _get_api_url(ctx, cfg)
 
@@ -189,20 +132,10 @@ def do_login(
         )
         raise typer.Exit(ExitCode.VALIDATION_ERROR)
 
-    if email:
-        if password is None:
-            if not is_interactive():
-                print_error(
-                    "Non-interactive mode requires --email and --password", out
-                )
-                raise typer.Exit(ExitCode.VALIDATION_ERROR)
-            password = typer.prompt("Password", hide_input=True)
-        _password_login(out, api_url, env, email, password)
-    else:
-        # Browser login — works in both TTY and non-TTY contexts.
-        # The browser opens independently and the localhost callback
-        # server receives the token without needing stdin.
-        _browser_auth(out, api_url, env, provider, mode="login")
+    # Browser login: works in both TTY and non-TTY contexts. The browser opens
+    # independently and the localhost callback server receives the token
+    # without needing stdin.
+    _browser_auth(out, api_url, env, provider, mode="login")
 
 
 def do_logout(ctx: typer.Context) -> None:
@@ -233,6 +166,8 @@ def do_register(
     provider: str | None = None,
 ) -> None:
     """Shared register logic for both `cited register` and `cited auth register`."""
+    if email or name or password:
+        _refuse_password(ctx, "register")
     out, cfg, env = _get_ctx(ctx)
     api_url = _get_api_url(ctx, cfg)
 
@@ -244,39 +179,20 @@ def do_register(
         )
         raise typer.Exit(ExitCode.VALIDATION_ERROR)
 
-    if email:
-        if name is None:
-            if not is_interactive():
-                print_error("Non-interactive mode requires --name", out)
-                raise typer.Exit(ExitCode.VALIDATION_ERROR)
-            name = typer.prompt("Full name")
-        if password is None:
-            if not is_interactive():
-                print_error("Non-interactive mode requires --password", out)
-                raise typer.Exit(ExitCode.VALIDATION_ERROR)
-            password = typer.prompt("Password", hide_input=True)
-            confirm = typer.prompt("Confirm password", hide_input=True)
-            if password != confirm:
-                print_error("Passwords do not match.", out)
-                raise typer.Exit(ExitCode.VALIDATION_ERROR)
-        _password_register(out, api_url, env, name, email, password)
-    else:
-        _browser_auth(out, api_url, env, provider, mode="register")
+    _browser_auth(out, api_url, env, provider, mode="register")
 
 
 @auth_app.command()
 def login(
     ctx: typer.Context,
-    email: Annotated[str | None, typer.Option(help="Email address")] = None,
-    password: Annotated[
-        str | None, typer.Option(help="Password", hide_input=True)
-    ] = None,
+    email: Annotated[str | None, typer.Option(hidden=True)] = None,
+    password: Annotated[str | None, typer.Option(hidden=True)] = None,
     provider: Annotated[
         str | None,
         typer.Option(help="Sign-in provider: google"),
     ] = None,
 ) -> None:
-    """Log in to Cited. Opens browser by default, or use --email for password login."""
+    """Log in to Cited in your browser."""
     do_login(ctx, email, password, provider)
 
 
@@ -289,17 +205,15 @@ def logout(ctx: typer.Context) -> None:
 @auth_app.command()
 def register(
     ctx: typer.Context,
-    email: Annotated[str | None, typer.Option(help="Email address")] = None,
-    name: Annotated[str | None, typer.Option(help="Full name")] = None,
-    password: Annotated[
-        str | None, typer.Option(help="Password", hide_input=True)
-    ] = None,
+    email: Annotated[str | None, typer.Option(hidden=True)] = None,
+    name: Annotated[str | None, typer.Option(hidden=True)] = None,
+    password: Annotated[str | None, typer.Option(hidden=True)] = None,
     provider: Annotated[
         str | None,
         typer.Option(help="Sign-in provider: google"),
     ] = None,
 ) -> None:
-    """Register a new Cited account. Opens browser or use --email."""
+    """Create a Cited account in your browser."""
     do_register(ctx, email, name, password, provider)
 
 

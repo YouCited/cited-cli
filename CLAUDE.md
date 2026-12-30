@@ -106,8 +106,7 @@ Use `clean({...})` to drop options the user didn't give, so the tool's defaults 
 
 - **Browser login (default):** opens the youcited login page; a temporary localhost server (`auth/oauth_server.py`) receives the token. The success page includes a token-copy section for the paste fallback.
 - **OAuth provider shortcut:** `cited login --provider google` (the only provider prod has).
-- **Password login:** `cited login --email user@example.com` prompts for password (or `--password` for CI).
-- **Password registration:** `cited register --email ... --name ... --password ...` calls `POST /auth/cli-register` (sends a verification email, no token), then prompts for the verification URL, parses `?token=` and calls `POST /auth/cli-verify-email`, which returns `{"token", "user"}`. Tests supply the URL via `input=` on `runner.invoke`.
+- **No password in the terminal:** the site's sign-in and sign-up forms have a human check (Cloudflare Turnstile, `docs/features/HUMAN_CHECK.md` in YouCited/cited) that a terminal can't show, so the API refuses `/auth/cli-login` and `/auth/cli-register`. `--email`, `--name` and `--password` still parse, hidden, and say to use the browser or an agent key.
 - **Paste fallback:** if the localhost callback times out (firewall, WSL, SSH), the CLI prompts for the token shown on the success page.
 - **Token storage:** per environment via OS keychain (`keyring`) with a file fallback (`~/.cited/credentials.json`). The token is sent to the API as a cookie, not a Bearer header.
 - **TTY detection:** `commands/auth.py` uses `_is_interactive()` for TTY checks — tests monkeypatch it.

@@ -132,16 +132,14 @@ app.command("status")(account_status)
 @app.command()
 def login(
     ctx: typer.Context,
-    email: Annotated[str | None, typer.Option(help="Email address")] = None,
-    password: Annotated[
-        str | None, typer.Option(help="Password", hide_input=True)
-    ] = None,
+    email: Annotated[str | None, typer.Option(hidden=True)] = None,
+    password: Annotated[str | None, typer.Option(hidden=True)] = None,
     provider: Annotated[
         str | None,
         typer.Option(help="Sign-in provider: google"),
     ] = None,
 ) -> None:
-    """Log in to Cited. Opens browser by default, or use --email for password login."""
+    """Log in to Cited in your browser."""
     do_login(ctx, email, password, provider)
 
 
@@ -154,17 +152,15 @@ def logout(ctx: typer.Context) -> None:
 @app.command()
 def register(
     ctx: typer.Context,
-    email: Annotated[str | None, typer.Option(help="Email address")] = None,
-    name: Annotated[str | None, typer.Option(help="Full name")] = None,
-    password: Annotated[
-        str | None, typer.Option(help="Password", hide_input=True)
-    ] = None,
+    email: Annotated[str | None, typer.Option(hidden=True)] = None,
+    name: Annotated[str | None, typer.Option(hidden=True)] = None,
+    password: Annotated[str | None, typer.Option(hidden=True)] = None,
     provider: Annotated[
         str | None,
         typer.Option(help="Sign-in provider: google"),
     ] = None,
 ) -> None:
-    """Register a new Cited account. Opens browser or use --email."""
+    """Create a Cited account in your browser."""
     do_register(ctx, email, name, password, provider)
 
 

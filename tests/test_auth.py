@@ -5,6 +5,7 @@ import threading
 import urllib.request
 
 import httpx
+import pytest
 import respx
 
 
@@ -47,27 +48,6 @@ def test_auth_token_not_logged_in(runner, cli_app, tmp_path, monkeypatch):
     _setup_tmp_config(tmp_path, monkeypatch)
     result = runner.invoke(cli_app, ["auth", "token"])
     assert result.exit_code != 0
-
-
-@respx.mock
-def test_login_password_flow(runner, cli_app, tmp_path, monkeypatch):
-    """Password login via --email/--password calls /auth/cli-login and stores token."""
-    _, creds_file = _setup_tmp_config(tmp_path, monkeypatch)
-
-    respx.post("https://api.youcited.com/auth/cli-login").mock(
-        return_value=httpx.Response(200, json={"token": "fake-jwt-token"})
-    )
-
-    result = runner.invoke(
-        cli_app,
-        ["--env", "prod", "auth", "login", "--email", "user@example.com", "--password", "secret"],
-    )
-    assert result.exit_code == 0
-    assert "Logged in" in result.output
-
-    # Verify token was stored
-    creds = json.loads(creds_file.read_text())
-    assert creds["prod"] == "fake-jwt-token"
 
 
 def test_login_browser_flow(runner, cli_app, tmp_path, monkeypatch):
@@ -120,37 +100,7 @@ def test_login_invalid_provider(runner, cli_app, tmp_path, monkeypatch):
     assert "Invalid provider" in result.output
 
 
-def test_login_non_interactive_email_requires_password(runner, cli_app, tmp_path, monkeypatch):
-    """Non-TTY with --email but no --password should fail with a helpful error."""
-    _setup_tmp_config(tmp_path, monkeypatch)
-    monkeypatch.setattr("cited_cli.commands.auth.is_interactive", lambda: False)
-
-    result = runner.invoke(cli_app, ["auth", "login", "--email", "user@example.com"])
-    assert result.exit_code != 0
-    assert "Non-interactive" in result.output
-
-
 # --- Top-level login/logout tests ---
-
-
-@respx.mock
-def test_top_level_login_password(runner, cli_app, tmp_path, monkeypatch):
-    """Top-level `cited login --email ...` should work identically to `cited auth login`."""
-    _, creds_file = _setup_tmp_config(tmp_path, monkeypatch)
-
-    respx.post("https://api.youcited.com/auth/cli-login").mock(
-        return_value=httpx.Response(200, json={"token": "top-level-jwt"})
-    )
-
-    result = runner.invoke(
-        cli_app,
-        ["--env", "prod", "login", "--email", "user@example.com", "--password", "secret"],
-    )
-    assert result.exit_code == 0
-    assert "Logged in" in result.output
-
-    creds = json.loads(creds_file.read_text())
-    assert creds["prod"] == "top-level-jwt"
 
 
 @respx.mock
@@ -196,91 +146,6 @@ _FAKE_USER = {
     "impersonating_user_name": None,
     "real_admin_id": None,
 }
-
-
-@respx.mock
-def test_register_password_flow(runner, cli_app, tmp_path, monkeypatch):
-    """Password registration calls /auth/cli-register (no token), prompts for verification URL, then calls /auth/cli-verify-email and stores token."""
-    _, creds_file = _setup_tmp_config(tmp_path, monkeypatch)
-
-    respx.post("https://api.youcited.com/auth/cli-register").mock(
-        return_value=httpx.Response(
-            201,
-            json={"message": "Verification email sent. Check your inbox to complete registration."},
-        )
-    )
-    respx.post("https://api.youcited.com/auth/cli-verify-email").mock(
-        return_value=httpx.Response(200, json={"token": "register-jwt-token", "user": _FAKE_USER})
-    )
-
-    fake_verify_url = (
-        "https://app.youcited.com/complete-registration?token=fake-verification-token-abc123xyz"
-    )
-
-    result = runner.invoke(
-        cli_app,
-        [
-            "--env",
-            "prod",
-            "auth",
-            "register",
-            "--email",
-            "new@example.com",
-            "--name",
-            "Test User",
-            "--password",
-            "Secret1234",
-        ],
-        input=f"{fake_verify_url}\n",
-    )
-    assert result.exit_code == 0, result.output
-    assert "Account created" in result.output
-    assert "Email verified" in result.output
-
-    creds = json.loads(creds_file.read_text())
-    assert creds["prod"] == "register-jwt-token"
-
-
-@respx.mock
-def test_top_level_register(runner, cli_app, tmp_path, monkeypatch):
-    """Top-level `cited register --email ...` should work identically to `cited auth register`."""
-    _, creds_file = _setup_tmp_config(tmp_path, monkeypatch)
-
-    respx.post("https://api.youcited.com/auth/cli-register").mock(
-        return_value=httpx.Response(
-            201,
-            json={"message": "Verification email sent. Check your inbox to complete registration."},
-        )
-    )
-    respx.post("https://api.youcited.com/auth/cli-verify-email").mock(
-        return_value=httpx.Response(200, json={"token": "top-register-jwt", "user": _FAKE_USER})
-    )
-
-    fake_verify_url = (
-        "https://app.youcited.com/complete-registration?token=fake-verification-token-abc123xyz"
-    )
-
-    result = runner.invoke(
-        cli_app,
-        [
-            "--env",
-            "prod",
-            "register",
-            "--email",
-            "new@example.com",
-            "--name",
-            "Test User",
-            "--password",
-            "Secret1234",
-        ],
-        input=f"{fake_verify_url}\n",
-    )
-    assert result.exit_code == 0, result.output
-    assert "Account created" in result.output
-    assert "Email verified" in result.output
-
-    creds = json.loads(creds_file.read_text())
-    assert creds["prod"] == "top-register-jwt"
 
 
 def test_register_browser_flow(runner, cli_app, tmp_path, monkeypatch):
@@ -338,20 +203,6 @@ def test_register_invalid_provider(runner, cli_app, tmp_path, monkeypatch):
     assert "Invalid provider" in result.output
 
 
-def test_register_password_mismatch(runner, cli_app, tmp_path, monkeypatch):
-    """Interactive prompt with mismatched passwords should exit with validation error."""
-    _setup_tmp_config(tmp_path, monkeypatch)
-    monkeypatch.setattr("cited_cli.commands.auth.is_interactive", lambda: True)
-
-    result = runner.invoke(
-        cli_app,
-        ["auth", "register", "--email", "new@example.com", "--name", "Test User"],
-        input="Secret1234\nDifferent1234\n",
-    )
-    assert result.exit_code != 0
-    assert "do not match" in result.output.lower() or "Passwords" in result.output
-
-
 def test_paste_fallback(runner, cli_app, tmp_path, monkeypatch):
     """When browser callback times out, user can paste token manually."""
     _, creds_file = _setup_tmp_config(tmp_path, monkeypatch)
@@ -378,3 +229,28 @@ def test_paste_fallback(runner, cli_app, tmp_path, monkeypatch):
 
     creds = json.loads(creds_file.read_text())
     assert creds["prod"] == "pasted-jwt-token"
+
+
+@pytest.mark.parametrize(
+    "argv",
+    [
+        ["login", "--email", "a@example.com", "--password", "x"],
+        ["auth", "login", "--email", "a@example.com"],
+        ["register", "--email", "a@example.com", "--name", "A", "--password", "x"],
+        ["auth", "register", "--password", "x"],
+    ],
+)
+def test_a_password_in_the_terminal_points_to_the_browser(
+    runner, cli_app, tmp_path, monkeypatch, argv
+):
+    """The site checks that a person is signing in; a terminal can't show that
+    check, so the API refuses a password sent from one."""
+    _setup_tmp_config(tmp_path, monkeypatch)
+    monkeypatch.setattr("webbrowser.open", lambda url: pytest.fail("opened a browser"))
+
+    result = runner.invoke(cli_app, argv)
+
+    assert result.exit_code == 4
+    said = " ".join(result.output.split())
+    assert f"Run `cited {'register' if 'register' in argv else 'login'}`" in said
+    assert "agent key" in said

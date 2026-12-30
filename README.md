@@ -70,9 +70,6 @@ cited login
 # Sign in with Google
 cited login --provider google
 
-# Password login (non-interactive / CI)
-cited login --email you@example.com --password "Secret123!"
-
 # Check status
 cited auth status
 
@@ -80,12 +77,7 @@ cited auth status
 cited logout
 ```
 
-**Password registration** is a two-step email-verification flow:
-
-```bash
-cited register --email you@example.com --name "Your Name" --password "Secret123!"
-# → Check your inbox, paste the verification URL when prompted
-```
+`cited register` creates an account in the browser too. The website checks that a person is signing in, which a terminal can't show, so `cited login` and `cited register` don't take a password. For a script, CI or an agent, use an agent key: `cited agent signup`, or set `CITED_AGENT_API_KEY`.
 
 ---
 
