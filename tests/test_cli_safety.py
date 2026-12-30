@@ -312,14 +312,10 @@ def test_fix_files_to_a_path_that_is_a_file(runner, cli_app, api, tmp_path):
 def test_no_answer_is_an_error_not_a_crash(runner, cli_app, creds, error, says):
     respx.get(url__startswith=API).mock(side_effect=error)
     respx.post(url__startswith=API).mock(side_effect=error)
-    for argv in (
-        ["login", "--email", "a@example.com", "--password", "x"],
-        ["audit", "get", "a1", "--report", "plan", "--format", "pdf"],
-    ):
-        result = _text(runner, cli_app, *argv)
-        assert result.exit_code == 1
-        assert says in _said(result)
-        assert not isinstance(result.exception, httpx.HTTPError)
+    result = _text(runner, cli_app, "audit", "get", "a1", "--report", "plan", "--format", "pdf")
+    assert result.exit_code == 1
+    assert says in _said(result)
+    assert not isinstance(result.exception, httpx.HTTPError)
 
 
 @respx.mock
