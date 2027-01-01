@@ -16,6 +16,10 @@ cd chatgpt-plugin && zip -r ../cited-chatgpt-plugin.zip . -x README.md
 
 **Review cases start with no sign-in.** OpenAI wants exactly five positive and three negative cases. The first two positives run before any sign-in, the third shows the sign-in ask, and the last two need the reviewer account. A negative case has only `description` and `prompt`, so its description also says what should happen.
 
+The steps, who does each and what the review checks are in [docs/chatgpt-directory-submission.md](../docs/chatgpt-directory-submission.md).
+
+**The listing states what the tools change.** The long description says when credits are used, including that a scheduled re-check uses credits each time it runs, and never promises a result ("get cited"). The directory shows the developer name of the verified OpenAI identity, whatever `developerName` says.
+
 Before submitting, add `"demo_recording_url": "<video URL>"` under `review` in `plugin.json` and enter the reviewer test account in the portal (never in this package).
 
 `free_audit`, `run_audit` and `get_audit` results show as a report card in ChatGPT (the MCP Apps standard). The card is served by the hosted server (`backend/services/mcp_apps/` in YouCited/cited), so nothing in this package changes when the card does.
