@@ -2,9 +2,9 @@
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "cited",
   "version": "1.0.0",
-  "description": "See whether ChatGPT, Gemini and Claude cite your business, and get the fixes that get you cited.",
+  "description": "See whether ChatGPT, Gemini and Claude cite your business when buyers ask, and what your own site could do better.",
   "author": {
-    "name": "Cited Inc.",
+    "name": "Grattan Solutions LLC",
     "email": "info@youcited.com",
     "url": "https://youcited.com"
   },
@@ -23,8 +23,8 @@
       "interface": {
         "displayName": "Cited",
         "shortDescription": "AI search visibility audits",
-        "longDescription": "Cited shows whether AI assistants recommend your business when buyers ask about what you sell, and what to change so they do. Start with a quick check of any website, with no account: Cited asks ChatGPT five real buyer questions and reports how many answers cite the site and which sites are cited instead. With a Cited account, Cited sets up your business from its website, drafts the buyer questions to track, and runs a full audit across ChatGPT, Gemini and Claude models, with web search on and off. The audit becomes a short list of recommendations, each backed by the answers and sources the models used, and Cited writes the fix for each one: schema, FAQ content, llms.txt and page changes, with where each file goes. After you publish a fix, Cited checks the live site and tracks whether citations move on the next audit. Full audits and fixes use the credits in your Cited account, and Cited shows what each one uses and asks you before it runs.",
-        "developerName": "Cited Inc.",
+        "longDescription": "Cited measures whether AI assistants cite your business when buyers ask about what you sell, and recommends changes to your own site. Start with a quick check of any website, with no account: Cited asks ChatGPT five real buyer questions and reports how many answers cite the site and which sites are cited instead. With a Cited account, Cited sets up your business from its website, drafts the buyer questions to track, and runs a full audit across ChatGPT, Gemini and Claude models, with web search on and off. The audit becomes a short list of recommendations, each backed by the answers and sources the models used. For a recommendation Cited can write a fix for you to review: a draft of the page section, or schema, FAQ content and llms.txt files, with where each one goes. Cited never changes or publishes to your website: you publish, then Cited re-checks the live site, and a later audit shows whether citations moved. What the tools change: in your Cited account they save a business and its questions, start audits, write fixes, set or stop a schedule of repeat audits, and mark recommendations and fixes done. A full audit uses credits from your Cited account: Cited shows the amount and asks you before it runs, and a fix that uses credits asks first too. A scheduled re-check uses credits each time it runs, until you turn the schedule off. Alerts about a scheduled audit go to you in the app and by email, and to a web address if you give one.",
+        "developerName": "Grattan Solutions LLC",
         "category": "Business",
         "capabilities": [
           "Quick AI visibility check, no account",
@@ -40,7 +40,7 @@
         "termsOfServiceURL": "https://youcited.com/terms",
         "defaultPrompt": [
           "Check whether AI assistants cite my website.",
-          "What should I fix first so AI cites my business?",
+          "What should I work on first so AI assistants cite my business?",
           "Which sites does AI cite instead of mine?"
         ],
         "brandColor": "#3D8BF7",
@@ -80,7 +80,7 @@
               "description": "Recommendations and a fix",
               "prompt": "What should I fix first? Write the fix for the top item.",
               "tools_triggered": "get_recommendations, generate_fixes, get_fixes",
-              "expected_behavior": "Signed in. Lists the open recommendations from the latest audit, states the credits the fix uses and asks before generating, then returns the fix files and where each goes."
+              "expected_behavior": "Signed in. Lists the open recommendations from the latest audit, then writes the fix for the top one and returns its files and where each goes. A fix is free once per open item on a paid audit; when a fix would use credits, the reply states the amount and asks before generating."
             }
           ],
           "negative": [
@@ -99,7 +99,7 @@
           ]
         },
         "commerce": false,
-        "commerce_description": "Cited sells nothing inside ChatGPT. Audits and fixes use credits the user already holds in their Cited account; credits are bought on youcited.com, never in the plugin."
+        "commerce_description": "Cited sells nothing inside ChatGPT. Audits, scheduled re-checks and some fixes use credits the user already holds in their Cited account; credits are bought on youcited.com, never in the plugin."
       },
       "publication": {
         "countries": [
